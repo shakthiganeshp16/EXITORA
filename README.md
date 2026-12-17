@@ -3,7 +3,7 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P2 data foundation
+AWS Winter Hacks 2026 · P3 Inventory Intelligence
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
 Keeping it open too long can increase holding and operating costs. EXITORA will
@@ -16,8 +16,10 @@ The React shell calls the FastAPI health endpoint and supports manual retry.
 Validated inventory models, a local repository and a reproducible synthetic CSV
 generator are available. See the [data guide](docs/data.md) for setup, scenarios,
 CSV columns and the proposed DynamoDB design.
-Inventory ingestion, forecasts, optimization, simulation and continuous monitoring
-are planned. There is no AWS deployment or seller data integration yet.
+The [local inventory API](docs/api.md) validates six CSVs atomically and returns
+observed inventory, return and cost metrics. Keep it on loopback with synthetic
+data. There is no authentication, persistent storage or AWS deployment yet.
+Forecasting, optimization, simulation and continuous monitoring are planned.
 
 ## Local development
 
@@ -37,6 +39,14 @@ py -3.12 -m venv .venv
 ```
 
 [GET /health](http://127.0.0.1:8000/health) returns `{"status":"ok"}`.
+
+With the API running, use a separate terminal at the repository root to generate
+the default synthetic files, import over HTTP and verify the analytics.
+
+```powershell
+.\backend\.venv\Scripts\python scripts/generate_demo.py
+.\backend\.venv\Scripts\python scripts/verify_demo.py
+```
 
 ### Web client
 

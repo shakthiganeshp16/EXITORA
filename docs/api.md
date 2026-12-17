@@ -1,0 +1,101 @@
+# Inventory Intelligence API v1
+
+Run one local Uvicorn process on 127.0.0.1:8000 as described in the README.
+Use synthetic files only. Dataset IDs separate records, but anyone reaching this
+process can read all datasets. Never expose it publicly. The routes are absent
+when APP_ENV=production. Development reloads and restarts erase all imports.
+There is no cross-worker consistency, durable storage, authenticated seller
+isolation or distributed concurrency guarantee. These require later phases.
+
+## Import and verify
+
+From the repository root, with the API running in another terminal:
+
+```powershell
+$python = '.\backend\.venv\Scripts\python.exe'
+& $python scripts/generate_demo.py --seed 2026 --reference-date 2027-01-05
+& $python scripts/verify_demo.py
+$base = 'http://127.0.0.1:8000/api/v1/datasets'
+$id = 'synthetic-v1-2026-2027-01-05'
+Invoke-RestMethod "$base/$id/summary" | ConvertTo-Json -Depth 6
+Invoke-RestMethod "$base/$id/products?search=scarf&page=1&page_size=5"
+Invoke-RestMethod "$base/$id/products/SYN-006"
+```
+
+The verifier posts all six files, checks the summary against a separate CSV
+calculation and retrieves seven example SKUs. Run it again to check replay.
+
+POST /api/v1/datasets/import accepts a flat application/json object with exactly
+six keys. Each value is the entire CSV text including its header. No paths,
+multipart uploads or compression. Follow the [v1 columns and units](data.md).
+For example, this Python snippet sends the generated files directly:
+
+```python
+import json
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+folder = Path("datasets/synthetic-v1-2026-2027-01-05")
+names = ("metadata", "products", "cohorts", "returns", "snapshots", "costs")
+files = {f"{n}.csv": (folder / f"{n}.csv").read_text(encoding="utf-8") for n in names}
+request = Request("http://127.0.0.1:8000/api/v1/datasets/import",
+                  data=json.dumps(files).encode(), headers={"Content-Type": "application/json"})
+with urlopen(request, timeout=15) as response:
+    print(response.status, json.load(response))
+```
+
+Limit is 2 MiB (2,097,152 bytes) of UTF-8 JSON including escaping. CSV fields
+use Python's default 131,072 character limit. Use lowercase true/false, unsigned
+integer counts up to 18 digits, plain decimal text and YYYY-MM-DD dates.
+Dataset IDs and SKUs must fit one URL segment. Percent-encode them when querying.
+Row ordering, CSV quoting, line endings and equivalent decimal spellings do not
+affect the SHA-256 fingerprint of the normalized records. All validation precedes
+publication. A conflicting ID requires a new ID across all six files.
+
+## Routes
+
+Paths below are relative to /api/v1/datasets. See /docs for interactive schemas.
+
+| Method and suffix | Success response |
+|---|---|
+| POST /import | 201 created or 200 unchanged with status, metadata and counts of the five entity tables |
+| GET (base path) | 200 array of dataset metadata sorted by ID |
+| GET /{dataset_id}/summary | 200 metadata and metrics |
+| GET /{dataset_id}/products | 200 items, total matching before paging, page, page_size |
+| GET /{dataset_id}/products/{sku} | 200 product, latest_snapshot, costs, cohorts, returns and metrics |
+
+Products sort by SKU. Combine case-insensitive substring search on SKU or name
+via search, exact category and listing_status, page (default 1) and page_size
+(default 25, range 1–100). GET /health remains independent of inventory.
+
+## Interpreting metrics
+
+- Each unique SKU represents one listing. Count active, paused and closed products.
+- Sum cohort units sold. Sum return quantities once per current return ID across
+  requested (awaiting receipt), received (awaiting resolution) and resolved.
+  A header-only returns file means no recorded requests for the supplied sales.
+- Observed request rate is requested units across all states divided by units sold,
+  a fraction rather than a percentage. Open cohorts are included. This is descriptive.
+- Eligible units sum units sold minus all previously requested quantities within
+  each cohort whose deadline is on or after the dataset reference date.
+- Sum only the latest snapshot per SKU. Stranded acquisition value sums stranded
+  units times unit acquisition cost. This is inventory value, not realized loss.
+- Storage groups total tracked units times per-unit storage charge by day or month.
+  No conversion between periods or currencies. Decimal results use JSON strings.
+- Missing sales invalidate sales, request and eligibility totals. Missing stock
+  invalidates stock totals and stranded value. Missing costs, missing stock or
+  untracked reserved units invalidate full storage totals. Affected metrics are
+  null. Indicators list affected SKUs. A single cohort is flagged as limited
+  history without withholding observed counts or making a statistical forecast.
+
+## Errors
+
+Malformed JSON or duplicate object keys return 400, missing dataset or SKU 404,
+conflicting content 409, oversized body 413, unsupported media 415 and invalid
+input 422. Import errors report the first failure under detail. CSV errors use
+the physical ending line (header is 1). Unavailable locations are null.
+Query parameter validation uses FastAPI's detail array.
+
+```json
+{"detail":{"file":"returns.csv","row":2,"field":"cohort_id","message":"unknown cohort"}}
+```

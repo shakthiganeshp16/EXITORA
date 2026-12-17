@@ -3,7 +3,7 @@
 P2 defines immutable records in [inventory.py](../backend/app/models/inventory.py).
 One dataset represents one seller, reference date and currency. Products own cohorts,
 costs and dated snapshots. Each return belongs to exactly one cohort of the same SKU.
-There is no ingestion endpoint, deployment, forecast or financial calculation yet.
+The [P3 API](api.md) imports these records locally and reports descriptive metrics.
 
 ## Recreate the fictional demo
 
