@@ -62,6 +62,23 @@ def convert(field: str, value: str) -> object:
     return value
 
 
+def check_quotes(file: str, line: int, raw: str, header: list[str]) -> None:
+    # csv.reader(strict=True) still accepts a quote midway through an unquoted field.
+    # Only inspect records containing quotes. Skip complete doubled-quote fields.
+    start = 0
+    for field in header:
+        if raw.startswith('"', start):
+            match = re.match(r'"(?:[^"]|"")*+"', raw[start:])
+            if match is None:
+                raise ImportIssue(file, line, field, "malformed quoted field")
+            start += match.end() + 1
+        else:
+            end = raw.find(",", start)
+            if '"' in raw[start:end if end >= 0 else None]:
+                raise ImportIssue(file, line, field, "quote in unquoted field")
+            start = end + 1
+
+
 def rows(file: str, text: str, model: type[Record]):
     try:
         text.encode("utf-8")
@@ -69,16 +86,23 @@ def rows(file: str, text: str, model: type[Record]):
         raise ImportIssue(file, None, None, "invalid UTF-8") from None
     if "\x00" in text:
         raise ImportIssue(file, None, None, "NUL character in CSV")
-    reader = csv.reader(StringIO(text.removeprefix("\ufeff"), newline=""), strict=True)
+    text = text.removeprefix("\ufeff")
+    stream = StringIO(text, newline="")
+    reader = csv.reader(stream, strict=True)
     expected = list(dict.fromkeys(["dataset_id", "synthetic", *model.model_fields]))
     try:
         header = next(reader, [])
         if header != expected:
             message = "duplicate header" if len(set(header)) != len(header) else "expected columns"
             raise ImportIssue(file, 1, "header", f"{message}: {','.join(expected)}")
+        start = stream.tell()
         for values in reader:
             if len(values) != len(header):
                 raise ImportIssue(file, reader.line_num, None, f"expected {len(header)} fields")
+            end = stream.tell()
+            if '"' in text[start:end]:
+                check_quotes(file, reader.line_num, text[start:end], header)
+            start = end
             row = {}
             for field, value in zip(header, values, strict=True):
                 try:
@@ -109,6 +133,10 @@ def parse(files: dict[str, str]) -> Dataset:
                         raise ImportIssue(file, line, field, "does not match metadata")
             elif records:
                 raise ImportIssue(file, line, None, "expected one metadata record")
+            if model is CostProfile:
+                for optional in ("closure", "reactivation"):
+                    if row[optional] is None:
+                        del row[optional]  # Use the schema's zero default.
             try:
                 record = model.model_validate(row)
             except ValidationError as exc:

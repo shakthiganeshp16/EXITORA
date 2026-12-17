@@ -21,6 +21,7 @@ def test_quoted_fields_and_blanks(files):
     ("snapshots", "true", "false", "synthetic"),
     ("snapshots", ",A,", ",Z,", "sku"),
     ("products", "Scarf", '"Scarf', None),
+    ("products", "Scarf", 'Sc"arf', "name"),
     ("products", "Scarf", "Scarf,extra", None),
 ])
 def test_location(files, table, old, new, field):
@@ -43,3 +44,11 @@ def test_duplicate_and_filename(files):
     del files["costs.csv"]
     with pytest.raises(ImportIssue, match="missing"):
         parse(files)
+
+
+def test_multiline_and_optional_costs(files):
+    files["products.csv"] = files["products.csv"].replace("Scarf", '"Wool,\r\nScarf"')
+    files["costs.csv"] = files["costs.csv"].rstrip().rsplit(",", 2)[0] + ",,"
+    dataset = parse(files)
+    assert dataset.products[0].name == "Wool,\r\nScarf"
+    assert dataset.costs[0].closure == dataset.costs[0].reactivation == 0
