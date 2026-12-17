@@ -3,7 +3,7 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P1 project initialization
+AWS Winter Hacks 2026 · P2 data foundation
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
 Keeping it open too long can increase holding and operating costs. EXITORA will
@@ -13,6 +13,9 @@ compare expected costs across closure dates and recommend when to close.
 ## What's running
 
 The React shell calls the FastAPI health endpoint and supports manual retry.
+Validated inventory models, a local repository and a reproducible synthetic CSV
+generator are available. See the [data guide](docs/data.md) for setup, scenarios,
+CSV columns and the proposed DynamoDB design.
 Inventory ingestion, forecasts, optimization, simulation and continuous monitoring
 are planned. There is no AWS deployment or seller data integration yet.
 
