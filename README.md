@@ -1,0 +1,64 @@
+# EXITORA
+
+**Predictive Seasonal Inventory Exit Intelligence**
+End the season. Preserve the value.
+
+AWS Winter Hacks 2026 · P1 project initialization
+
+Closing an Amazon FBA listing too early can leave later customer returns stranded.
+Keeping it open too long can increase holding and operating costs. EXITORA will
+estimate outstanding returns from sales cohorts and historical return patterns,
+compare expected costs across closure dates and recommend when to close.
+
+## What's running
+
+The React shell calls the FastAPI health endpoint and supports manual retry.
+Inventory ingestion, forecasts, optimization, simulation and continuous monitoring
+are planned. There is no AWS deployment or seller data integration yet.
+
+## Local development
+
+Use Python 3.12 and Node.js 24 with npm. In PowerShell, from the repository root,
+run the following in two terminals. Defaults work without an environment file.
+For overrides copy `.env.example` to `.env` at the root. Restart both servers
+after editing. Only public values belong in `VITE_*` variables.
+
+### API
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python -m pytest -q
+.\.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+[GET /health](http://127.0.0.1:8000/health) returns `{"status":"ok"}`.
+
+### Web client
+
+```powershell
+cd frontend
+npm ci
+npm test
+npm run typecheck
+npm run build
+npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173). Check the connection status.
+If unavailable, verify the API address and the allowed origins, then retry.
+
+## Architecture
+
+- frontend/ uses React, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts and Vitest.
+- backend/ uses FastAPI, Pydantic, Mangum, NumPy, Boto3 and Pytest. The Lambda
+  entry point is `app.main.handler` with backend/ as the code root.
+- Planned for Mumbai (ap-south-1) under infrastructure/ using AWS SAM and
+  CloudFormation: Amplify Hosting, Cognito, API Gateway HTTP API, Lambda,
+  DynamoDB, S3, EventBridge, CloudWatch and IAM.
+- See [AGENTS.md](AGENTS.md) for phase boundaries, quality rules and workflow.
+
+## AI disclosure
+
+OpenAI Codex assisted with initialization, implementation, testing and documentation.
