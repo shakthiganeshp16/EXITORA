@@ -1,0 +1,55 @@
+"""Process-local publication of fully validated imports."""
+import hashlib
+import json
+from dataclasses import dataclass
+from decimal import Decimal
+
+from app.models.inventory import Dataset, Record
+from app.repositories.inventory import InventoryRepository, MemoryInventory
+
+COLLECTIONS = ("products", "cohorts", "returns", "snapshots", "costs")
+
+
+def canonical(record: Record) -> str:
+    fields = record.model_dump(mode="json")
+    for key, value in record.model_dump().items():
+        if isinstance(value, Decimal):
+            fields[key] = format(value.normalize(), "f")
+    return json.dumps(fields, sort_keys=True, separators=(",", ":"))
+
+
+def fingerprint(dataset: Dataset) -> str:
+    content = {name: sorted(map(canonical, getattr(dataset, name))) for name in COLLECTIONS}
+    content["metadata"] = [canonical(dataset.metadata)]
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+
+class Conflict(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Entry:
+    repository: InventoryRepository
+    digest: str
+    counts: dict[str, int]
+
+
+class Registry:
+    def __init__(self) -> None:
+        self._entries: dict[str, Entry] = {}
+
+    def entries(self) -> list[Entry]:
+        return [self._entries[key] for key in sorted(self._entries)]
+
+    def get(self, dataset_id: str) -> InventoryRepository:
+        return self._entries[dataset_id].repository
+
+    def publish(self, dataset: Dataset) -> tuple[Entry, bool]:
+        identifier = dataset.metadata.dataset_id
+        candidate = Entry(MemoryInventory(dataset), fingerprint(dataset),
+                          {name: len(getattr(dataset, name)) for name in COLLECTIONS})
+        current = self._entries.setdefault(identifier, candidate)
+        if current.digest != candidate.digest:
+            raise Conflict("dataset ID already has different content")
+        return current, current is candidate
