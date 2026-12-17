@@ -1,4 +1,18 @@
+import sys
+from pathlib import Path
+
 import pytest
+
+from app.models.inventory import Dataset
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.generate_demo import export
+
+
+@pytest.fixture
+def files(data, tmp_path):
+    export(Dataset(**data), tmp_path)
+    return {p.name: p.read_text(encoding="utf-8") for p in tmp_path.glob("*.csv")}
 
 
 @pytest.fixture

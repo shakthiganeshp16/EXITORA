@@ -144,12 +144,21 @@ class DatasetMetadata(Record):
         return self
 
 
-def unique[T, K](rows: tuple[T, ...], key: Callable[[T], K], label: str) -> dict[K, T]:
+class IntegrityError(ValueError):
+    """Retain the offending record for source mapping without echoing its contents."""
+
+    def __init__(self, row: Record, field: str, message: str):
+        self.row = row
+        self.field = field
+        super().__init__(message)
+
+
+def unique[T: Record, K](rows: tuple[T, ...], key: Callable[[T], K], field: str) -> dict[K, T]:
     index = {}
     for row in rows:
         identifier = key(row)
         if identifier in index:
-            raise ValueError(f"duplicate {label}: {identifier}")
+            raise IntegrityError(row, field, f"duplicate {field}")
         index[identifier] = row
     return index
 
@@ -165,35 +174,37 @@ class Dataset(Record):
     @model_validator(mode="after")
     def reconcile(self) -> Self:
         cutoff = self.metadata.reference_date
-        products = unique(self.products, lambda p: p.sku, "SKU")
-        cohorts = unique(self.cohorts, lambda c: c.cohort_id, "cohort")
-        unique(self.returns, lambda r: r.return_id, "return")
-        unique(self.snapshots, lambda s: (s.sku, s.snapshot_date), "snapshot")
-        unique(self.costs, lambda c: c.sku, "cost profile")
+        products = unique(self.products, lambda p: p.sku, "sku")
+        cohorts = unique(self.cohorts, lambda c: c.cohort_id, "cohort_id")
+        unique(self.returns, lambda r: r.return_id, "return_id")
+        unique(self.snapshots, lambda s: (s.sku, s.snapshot_date), "snapshot_date")
+        unique(self.costs, lambda c: c.sku, "sku")
         for rows in (self.cohorts, self.returns, self.snapshots, self.costs):
             for row in rows:
                 if row.sku not in products:
-                    raise ValueError(f"{type(row).__name__}: unknown SKU {row.sku}")
-        if len({p.currency for p in self.products} | {c.currency for c in self.costs}) > 1:
-            raise ValueError("mixed currencies: separate datasets by currency")
+                    raise IntegrityError(row, "sku", "unknown SKU")
+        for item in (*self.products, *self.costs):
+            if item.currency != self.products[0].currency:
+                raise IntegrityError(item, "currency", "mixed currencies: separate datasets by currency")
         for cohort in self.cohorts:
             if cohort.sale_date > cutoff:
-                raise ValueError(f"{cohort.cohort_id}: future sale")
+                raise IntegrityError(cohort, "sale_date", "future sale")
         for snapshot in self.snapshots:
             if snapshot.snapshot_date > cutoff:
-                raise ValueError(f"{snapshot.sku}: future snapshot")
+                raise IntegrityError(snapshot, "snapshot_date", "future snapshot")
         counts: Counter[str] = Counter()
         for record in self.returns:
             cohort = cohorts.get(record.cohort_id)
             if cohort is None:
-                raise ValueError(f"{record.return_id}: unknown cohort {record.cohort_id}")
+                raise IntegrityError(record, "cohort_id", "unknown cohort")
             if cohort.sku != record.sku:
-                raise ValueError(f"{record.return_id}: cohort SKU mismatch")
+                raise IntegrityError(record, "sku", "cohort SKU mismatch")
             if not cohort.sale_date <= record.requested <= cohort.deadline:
-                raise ValueError(f"{record.return_id}: request outside cohort window")
+                raise IntegrityError(record, "requested", "request outside cohort window")
             if (record.received or record.requested) > cutoff:
-                raise ValueError(f"{record.return_id}: future return event")
+                field = "requested" if record.requested > cutoff else "received"
+                raise IntegrityError(record, field, "future return event")
             counts[record.cohort_id] += record.quantity
             if counts[record.cohort_id] > cohort.units_sold:
-                raise ValueError(f"{record.cohort_id}: returns exceed units sold")
+                raise IntegrityError(record, "quantity", "returns exceed units sold")
         return self
