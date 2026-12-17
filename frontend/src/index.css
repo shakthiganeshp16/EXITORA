@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #f6f8f6;
+  --color-foreground: #132e29;
+  --color-primary: #143e36;
+  --color-primary-foreground: white;
+  --color-muted-foreground: #526762;
+  --color-border: #d7e1dc;
+  --color-ring: #287961;
+  --color-accent: #e5f2e9;
+  --color-accent-foreground: #123b32;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+}
+
+body { background: var(--color-background); color: var(--color-foreground); }
+button:enabled { cursor: pointer; }
