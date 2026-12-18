@@ -14,6 +14,8 @@ from app.repositories.inventory import InventoryRepository
 from app.repositories.registry import Conflict, Registry
 from app.services.forecast import Forecast, forecast
 from app.services.hazards import Fit
+from app.services.exit_costs import Charges
+from app.services.optimization import Decision, Optimizer, Portfolio
 from app.services.analytics import Metrics, describe
 from app.services.ingestion import FILES, ImportIssue, parse
 
@@ -166,5 +168,30 @@ def dataset_router() -> APIRouter:
     def product_forecast(dataset_id: str, sku: str,
                          horizon: Annotated[int, Query(ge=1, le=180)] = 90) -> Forecast:
         return project(dataset_id, horizon, sku)
+
+    def optimizer(dataset_id: str, horizon: Annotated[int, Query(ge=1, le=180)] = 90,
+                  extra_holding: Annotated[str | None, Query(max_length=32)] = None,
+                  disposal: Annotated[str | None, Query(max_length=32)] = None) -> Optimizer:
+        repo = lookup(dataset_id)
+        if (date.max - repo.metadata.reference_date).days < horizon:
+            raise HTTPException(422, {"message": "optimization exceeds supported calendar"})
+        try:
+            charges = Charges(extra_holding=extra_holding, disposal=disposal)
+        except ValidationError as exc:
+            field = exc.errors(include_input=False)[0]["loc"][0]
+            raise HTTPException(422, {"field": field, "message": "expected nonnegative amount"}) from None
+        return Optimizer(repo, horizon, charges)
+
+    @router.get("/{dataset_id}/optimization")
+    def portfolio_exit(engine: Annotated[Optimizer, Depends(optimizer)]) -> Portfolio:
+        return engine.portfolio()
+
+    @router.get("/{dataset_id}/products/{sku}/optimization")
+    def product_exit(sku: str, engine: Annotated[Optimizer, Depends(optimizer)]) -> Decision:
+        try:
+            engine.repo.product(sku)
+        except KeyError:
+            raise HTTPException(404, {"message": "unknown SKU"}) from None
+        return engine.decide(sku)
 
     return router
