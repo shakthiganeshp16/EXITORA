@@ -12,6 +12,8 @@ from app.models.inventory import (
 )
 from app.repositories.inventory import InventoryRepository
 from app.repositories.registry import Conflict, DatasetStore, Registry
+from app.api.errors import ErrorResponse
+from app.services.dashboard import PortfolioDashboard, ProductDashboard, Workflow
 from app.services.forecast import Forecast, forecast
 from app.services.hazards import Fit
 from app.services.exit_costs import Charges
@@ -93,13 +95,21 @@ BODY = {"requestBody": {"required": True, "content": {"application/json": {"sche
 
 def dataset_router(store: DatasetStore | None = None) -> APIRouter:
     registry = store if store is not None else Registry()
-    router = APIRouter(prefix="/api/v1/datasets", tags=["inventory"])
+    router = APIRouter(prefix="/api/v1/datasets", tags=["inventory"],
+                       responses={status: {"model": ErrorResponse}
+                                  for status in (400, 404, 409, 413, 415, 422, 503)})
 
     def lookup(dataset_id: str) -> InventoryRepository:
         try:
             return registry.get(dataset_id)
         except KeyError:
             raise HTTPException(404, {"message": "unknown dataset"}) from None
+
+    def require_product(repo: InventoryRepository, sku: str) -> Product:
+        try:
+            return repo.product(sku)
+        except KeyError:
+            raise HTTPException(404, {"message": "unknown SKU"}) from None
 
     @router.post("/import", openapi_extra=BODY, responses={201: {"model": ImportResult}})
     async def import_dataset(response: Response, upload: Annotated[Upload, Depends(read_upload)]) -> ImportResult:
@@ -140,10 +150,7 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
     @router.get("/{dataset_id}/products/{sku}")
     def detail(dataset_id: str, sku: str) -> Detail:
         repo = lookup(dataset_id)
-        try:
-            product = repo.product(sku)
-        except KeyError:
-            raise HTTPException(404, {"message": "unknown SKU"}) from None
+        product = require_product(repo, sku)
         snapshots = repo.snapshots(sku)
         return Detail(product=product, latest_snapshot=snapshots[-1] if snapshots else None,
                       costs=repo.cost(sku), cohorts=repo.cohorts(sku), returns=repo.returns(sku),
@@ -152,10 +159,7 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
     def project(dataset_id: str, horizon: int, sku: str | None = None) -> Forecast:
         repo = lookup(dataset_id)
         if sku is not None:
-            try:
-                repo.product(sku)
-            except KeyError:
-                raise HTTPException(404, {"message": "unknown SKU"}) from None
+            require_product(repo, sku)
         cutoff = repo.metadata.reference_date
         if (date.max - cutoff).days < horizon:
             raise HTTPException(422, {"message": "forecast exceeds supported calendar"})
@@ -189,10 +193,7 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
 
     @router.get("/{dataset_id}/products/{sku}/optimization")
     def product_exit(sku: str, engine: Annotated[Optimizer, Depends(optimizer)]) -> Decision:
-        try:
-            engine.repo.product(sku)
-        except KeyError:
-            raise HTTPException(404, {"message": "unknown SKU"}) from None
+        require_product(engine.repo, sku)
         return engine.decide(sku)
 
     def simulator(dataset_id: str, inputs: SimulationInput) -> Simulator:
@@ -207,10 +208,28 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
 
     @router.post("/{dataset_id}/products/{sku}/simulate")
     def simulate_product(sku: str, simulation: Annotated[Simulator, Depends(simulator)]) -> Simulation:
-        try:
-            simulation.engine.repo.product(sku)
-        except KeyError:
-            raise HTTPException(404, {"message": "unknown SKU"}) from None
+        require_product(simulation.engine.repo, sku)
         return simulation.run(sku)
+
+    def dashboard_product(engine: Optimizer | Simulator, sku: str) -> ProductDashboard:
+        workflow = Workflow(engine)
+        require_product(workflow.repo, sku)
+        return workflow.product(sku)
+
+    @router.get("/{dataset_id}/dashboard")
+    def dashboard(engine: Annotated[Optimizer, Depends(optimizer)]) -> PortfolioDashboard:
+        return Workflow(engine).portfolio()
+
+    @router.get("/{dataset_id}/products/{sku}/dashboard")
+    def sku_dashboard(sku: str, engine: Annotated[Optimizer, Depends(optimizer)]) -> ProductDashboard:
+        return dashboard_product(engine, sku)
+
+    @router.post("/{dataset_id}/dashboard")
+    def dashboard_simulation(simulation: Annotated[Simulator, Depends(simulator)]) -> PortfolioDashboard:
+        return Workflow(simulation).portfolio()
+
+    @router.post("/{dataset_id}/products/{sku}/dashboard")
+    def sku_dashboard_simulation(sku: str, simulation: Annotated[Simulator, Depends(simulator)]) -> ProductDashboard:
+        return dashboard_product(simulation, sku)
 
     return router

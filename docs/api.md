@@ -194,3 +194,33 @@ under the corresponding exposure scenario and same horizon. Positive expense
 changes mean increased spending. Late units indicate potential post-exit exposure.
 Impacts change one input at a time, so shifts need not add up. Portfolio inputs
 apply uniformly. Excluded SKUs do not enter totals. No changes are persisted.
+
+## Integrated dashboards
+
+Under /api/v1/datasets/{dataset_id}, GET /dashboard or /products/{sku}/dashboard
+after the six-file import. GET accepts the optimization query parameters. POST to
+either path with the simulation JSON above to compare a hypothetical decision
+against the original profile over the same horizon. All routes are local only.
+
+Both views return metadata (including synthetic and reference_date), estimate_label,
+inventory, forecast, optimization and simulation (null for GET). Portfolio totals
+include only supported decisions. Check excluded and included counts before comparing
+scenarios. Portfolio listings include recommendation dates, warnings and baseline
+gains. SKU responses include the product and complete breakdowns. Monetary values
+are decimal strings in the inventory currency. Inventory observations remain distinct
+from estimates. Errors include code and the existing detail object or validation list.
+
+Run scripts/verify_backend.py with the backend interpreter against the loopback
+server after generating the demo. It compares seven products and the portfolio
+against standalone calls. The backend suite also sends these requests through the
+existing Mangum handler using API Gateway HTTP API v2 events in one process.
+
+### P8 storage boundaries
+
+create_app accepts a seller-scoped DatasetStore for dataset lookup, listing and
+atomic publication. Registry is local and can stage normalized JSON through
+DatasetArchive before publishing. Archive writes must be idempotent by dataset ID
+and canonical digest. A future S3 adapter must scope keys to an authenticated
+seller. A DynamoDB adapter must conditionally publish the manifest after staging
+and handle orphan cleanup. Map provider failures to StorageUnavailable (503).
+No cloud adapter, authenticated scope or persistence is enabled by default.
