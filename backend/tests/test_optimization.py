@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import localcontext
 
 import pytest
 
@@ -28,6 +28,7 @@ def test_demo_scenario_reconciliation():
     repo = MemoryInventory(demo)
     portfolio = Optimizer(repo).portfolio()
     assert portfolio.optimized == 49
+    assert "USD" in portfolio.decisions[0].explanation and portfolio.decisions[0].policy
     assert portfolio.excluded == {"SYN-006": "closed"}
     closed = portfolio.decisions[5]
     assert closed.closed_exposure["base"].existing_stranded == 26

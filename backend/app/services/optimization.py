@@ -30,6 +30,11 @@ class Decision(Record):
     explanation: str
     evidence: Support
     warnings: tuple[str, ...]
+    policy: tuple[str, ...] = (
+        "Existing non-stranded stock is held unchanged through exit. Its terminal value is excluded.",
+        "Receipts by exit realize condition-weighted resale. Later units and existing stranded stock use removal with liquidation or supplied disposal.",
+        "Net recovery is conditional on these routes. Acquisition exposure is not a cash expense.",
+    )
     recommended_date: date | None = None
     resale_source: str | None = None
     resale_per_unit: Decimal | None = None
@@ -153,8 +158,9 @@ class Optimizer:
         if choice.late_units:
             warnings.append("Expected receipts remain after closure.")
         if offset:
-            reason = (f"Wait {offset} days. Additional gross recovery and avoided removal "
-                      "outweigh holding costs at the base optimum.")
+            gain = comparisons["base"].gain_vs_immediate
+            reason = (f"Wait {offset} days. The best modeled recovery after handling and holding "
+                      f"improves net by {gain:.2f} {product.currency} versus immediate exit.")
         else:
             reason = "Exit now. No tested delay improves base net recovery."
         return Decision(**common, status="recommended", recommended_date=choice.exit_date,

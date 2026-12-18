@@ -121,3 +121,51 @@ total_receipts. Each available curve has expected, daily, cumulative, remaining
 and tail in fractional units. Null means insufficient evidence. Inspect evidence
 for pool source, quality, cohort count, units, events, unit-days and band hazards.
 See [forecasting](forecasting.md) for equations and synthetic validation.
+
+## Exit optimization
+
+After importing the synthetic demo, call GET /api/v1/datasets/{dataset_id}/optimization
+or GET /api/v1/datasets/{dataset_id}/products/{sku}/optimization locally.
+
+```powershell
+Invoke-RestMethod "$base/$id/optimization" | Select-Object -ExpandProperty totals
+Invoke-RestMethod "$base/$id/products/SYN-001/optimization?horizon=90" | ConvertTo-Json -Depth 10
+```
+
+Both routes accept horizon (1–180 days, default 90). Optional nonnegative decimal
+inputs extra_holding (additional cost per held unit per day) and disposal
+(all-in disposal per unit) apply uniformly in the dataset currency. The v1 files
+supply neither rate. Omission excludes the extra charge or the disposal route,
+returns null for the missing cost and flags the limitation. No invented rates.
+
+Evaluate each end of day from the reference date through the horizon, inclusive.
+Immediate is day zero and delayed is the final day. Proposed seasonal end is
+context, not a hard constraint. Maximize base net recovery per active SKU,
+breaking ties toward earlier dates. Compare the same decision in all three P4
+scenarios and report each scenario's own best date. Totals cover recommended
+SKUs only. Closed listings show remaining exposure without another closure fee.
+Paused listings, incomplete inputs and unsupported forecasts are excluded.
+
+### Conditional economics
+
+- The latest non-stranded stock stays constant through exit. Charge storage
+  per held unit, prorating monthly rates by each calendar month's length.
+  Holding includes storage plus any specified extra. The terminal value of
+  this stock is excluded as common to all dates. No future sales are forecast.
+- Split pending and new physical receipts separately using P4 remaining curves.
+  Later arrivals include the forecast tail. Only future arrivals incur processing.
+  Previously received units are represented by the snapshot alone.
+- Assume immediate recovery for arrivals through exit at the profile's resale
+  values weighted by known received condition quantities. Use the first pool
+  with ten known units across SKU, category, then dataset. Flag fallback.
+  This heuristic does not model demand, sell-through time or price changes.
+- Assume existing stranded stock is handled now and post-exit receipts when
+  they arrive. Choose the higher net of liquidation less removal or negative
+  supplied disposal cost, with ties going to liquidation. Never charge both.
+  Show acquisition exposure separately for existing and potential new stranded
+  units. No inventory write-off is assumed.
+- Net recovery equals resale plus liquidation less holding, processing, closure,
+  removal and disposal. Cash saving is immediate cash cost less recommended
+  cash cost and can be negative despite positive net gain. Decimal amounts
+  are strings. Keep precision until presentation. Results are conditional
+  comparisons, not guaranteed savings or estimates of total seller profit.
