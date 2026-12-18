@@ -77,3 +77,19 @@ def test_portfolio_reconciliation():
     for level, scenario in all_skus.scenarios.items():
         actual = np.sum([p.scenarios[level].total_receipts.daily for p in parts], axis=0)
         np.testing.assert_allclose(scenario.total_receipts.daily, actual)
+
+
+def test_cost_independence_and_remaining_order():
+    day = date(2027, 1, 5)
+    demo = generate(2026, day)
+    fit = Fit(MemoryInventory(demo), day)
+    no_prices = Fit(MemoryInventory(Dataset(**(demo.model_dump() | {"costs": []}))), day)
+    for sku in ("SYN-003", "SYN-004", "SYN-005"):
+        result = forecast(fit, 90, sku)
+        assert result == forecast(no_prices, 90, sku)
+        for field in ("requests", "new_receipts", "total_receipts"):
+            curves = [getattr(s, field) for s in result.scenarios.values()]
+            for values in zip(*(c.remaining for c in curves)):
+                assert 0 <= values[0] <= values[1] <= values[2]
+            for line in curves:
+                np.testing.assert_allclose(np.add(line.remaining, line.cumulative), line.expected)

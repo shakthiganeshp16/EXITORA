@@ -62,8 +62,17 @@ class Forecast(Record):
 
 
 def curve(daily: np.ndarray, expected: float) -> Curve:
+    # Sum the remaining days backwards to avoid cancellation near exhaustion.
+    # Treat sub-precision residuals as numerical noise, even for an expired cohort.
+    tail = max(0.0, expected - fsum(daily))
+    if tail <= 1e-14 * expected:
+        tail = 0.0
+    remaining = np.empty_like(daily)
+    remaining[-1] = tail
+    remaining[:-1] = tail + np.cumsum(daily[:0:-1])[::-1]
+    np.minimum(remaining, expected, out=remaining)
     cumulative = np.minimum(np.cumsum(daily), expected)
-    remaining = np.maximum(expected - cumulative, 0)
+    cumulative[remaining == 0] = expected
     return Curve(expected=expected, daily=tuple(daily), cumulative=tuple(cumulative),
                  remaining=tuple(remaining), tail=remaining[-1])
 
