@@ -11,7 +11,7 @@ from app.models.inventory import (
     Category, CostProfile, DatasetMetadata, InventorySnapshot, Product, ReturnRecord, SalesCohort,
 )
 from app.repositories.inventory import InventoryRepository
-from app.repositories.registry import Conflict, Registry
+from app.repositories.registry import Conflict, DatasetStore, Registry
 from app.services.forecast import Forecast, forecast
 from app.services.hazards import Fit
 from app.services.exit_costs import Charges
@@ -91,8 +91,8 @@ BODY = {"requestBody": {"required": True, "content": {"application/json": {"sche
 }}}}}
 
 
-def dataset_router() -> APIRouter:
-    registry = Registry()
+def dataset_router(store: DatasetStore | None = None) -> APIRouter:
+    registry = store if store is not None else Registry()
     router = APIRouter(prefix="/api/v1/datasets", tags=["inventory"])
 
     def lookup(dataset_id: str) -> InventoryRepository:

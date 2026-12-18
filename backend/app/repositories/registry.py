@@ -3,6 +3,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Protocol
 
 from app.models.inventory import Dataset, Record
 from app.repositories.inventory import InventoryRepository, MemoryInventory
@@ -35,8 +36,26 @@ class Entry:
     counts: dict[str, int]
 
 
+class DatasetStore(Protocol):
+    """Bound to one trusted seller scope by the application."""
+    def entries(self) -> list[Entry]: ...
+    def get(self, dataset_id: str) -> InventoryRepository: ...
+    def publish(self, dataset: Dataset) -> tuple[Entry, bool]: ...
+
+
+class DatasetArchive(Protocol):
+    """Immutable normalized snapshots addressed by dataset ID and content hash."""
+    def put_if_absent(self, dataset_id: str, digest: str, payload: bytes) -> None: ...
+    def read(self, dataset_id: str, digest: str) -> bytes: ...
+
+
+class StorageUnavailable(RuntimeError):
+    """Adapters translate provider failures without exposing credentials or keys."""
+
+
 class Registry:
-    def __init__(self) -> None:
+    def __init__(self, archive: DatasetArchive | None = None) -> None:
+        self.archive = archive
         self._entries: dict[str, Entry] = {}
 
     def entries(self) -> list[Entry]:
@@ -49,6 +68,9 @@ class Registry:
         identifier = dataset.metadata.dataset_id
         candidate = Entry(MemoryInventory(dataset), fingerprint(dataset),
                           {name: len(getattr(dataset, name)) for name in COLLECTIONS})
+        if self.archive is not None and identifier not in self._entries:
+            self.archive.put_if_absent(identifier, candidate.digest,
+                                       dataset.model_dump_json().encode("utf-8"))
         current = self._entries.setdefault(identifier, candidate)
         if current.digest != candidate.digest:
             raise Conflict("dataset ID already has different content")
