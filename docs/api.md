@@ -99,3 +99,25 @@ Query parameter validation uses FastAPI's detail array.
 ```json
 {"detail":{"file":"returns.csv","row":2,"field":"cohort_id","message":"unknown cohort"}}
 ```
+
+## Local forecasts
+
+GET /api/v1/datasets/{dataset_id}/forecast returns portfolio totals.
+GET /api/v1/datasets/{dataset_id}/products/{sku}/forecast adds cohort-level
+request curves for one SKU. Both accept horizon in calendar days, default 90,
+range 1–180. Unknown IDs return 404 and invalid horizons return 422.
+Use the same process and dataset ID as the import above.
+
+```powershell
+Invoke-RestMethod "$base/$id/forecast?horizon=30" | ConvertTo-Json -Depth 10
+Invoke-RestMethod "$base/$id/products/SYN-003/forecast" | ConvertTo-Json -Depth 10
+```
+
+The Forecast response includes dataset_id, sku (null for portfolio), reference_date,
+method, version, horizon, dates, evidence by SKU, status, missing_sales,
+observed_requested, eligible, pending, pending_receipts, scenarios, cohorts and
+assumptions. Each low/base/high scenario includes requests, new_receipts and
+total_receipts. Each available curve has expected, daily, cumulative, remaining
+and tail in fractional units. Null means insufficient evidence. Inspect evidence
+for pool source, quality, cohort count, units, events, unit-days and band hazards.
+See [forecasting](forecasting.md) for equations and synthetic validation.

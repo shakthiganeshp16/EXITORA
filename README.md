@@ -3,7 +3,7 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P3 Inventory Intelligence
+AWS Winter Hacks 2026 · P4 Return Exposure Engine
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
 Keeping it open too long can increase holding and operating costs. EXITORA will
@@ -19,7 +19,7 @@ CSV columns and the proposed DynamoDB design.
 The [local inventory API](docs/api.md) validates six CSVs atomically and returns
 observed inventory, return and cost metrics. Keep it on loopback with synthetic
 data. There is no authentication, persistent storage or AWS deployment yet.
-Forecasting, optimization, simulation and continuous monitoring are planned.
+The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. Optimization, simulation and monitoring are planned.
 
 ## Local development
 
@@ -46,6 +46,8 @@ the default synthetic files, import over HTTP and verify the analytics.
 ```powershell
 .\backend\.venv\Scripts\python scripts/generate_demo.py
 .\backend\.venv\Scripts\python scripts/verify_demo.py
+.\backend\.venv\Scripts\python scripts/verify_forecast.py
+.\backend\.venv\Scripts\python scripts/backtest.py
 ```
 
 ### Web client
