@@ -17,6 +17,7 @@ from app.services.hazards import Fit
 from app.services.exit_costs import Charges
 from app.services.optimization import Decision, Optimizer, Portfolio
 from app.services.analytics import Metrics, describe
+from app.services.simulation import PortfolioSimulation, Simulation, SimulationInput, Simulator
 from app.services.ingestion import FILES, ImportIssue, parse
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -193,5 +194,23 @@ def dataset_router() -> APIRouter:
         except KeyError:
             raise HTTPException(404, {"message": "unknown SKU"}) from None
         return engine.decide(sku)
+
+    def simulator(dataset_id: str, inputs: SimulationInput) -> Simulator:
+        try:
+            return Simulator(lookup(dataset_id), inputs)
+        except ValueError as exc:
+            raise HTTPException(422, {"message": str(exc)}) from None
+
+    @router.post("/{dataset_id}/simulate")
+    def simulate_portfolio(simulation: Annotated[Simulator, Depends(simulator)]) -> PortfolioSimulation:
+        return simulation.portfolio()
+
+    @router.post("/{dataset_id}/products/{sku}/simulate")
+    def simulate_product(sku: str, simulation: Annotated[Simulator, Depends(simulator)]) -> Simulation:
+        try:
+            simulation.engine.repo.product(sku)
+        except KeyError:
+            raise HTTPException(404, {"message": "unknown SKU"}) from None
+        return simulation.run(sku)
 
     return router

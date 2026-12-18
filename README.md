@@ -3,7 +3,7 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P5 Explainable Exit Optimization
+AWS Winter Hacks 2026 · P6 What-if Simulator
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
 Keeping it open too long can increase holding and operating costs. EXITORA will
@@ -19,7 +19,7 @@ CSV columns and the proposed DynamoDB design.
 The [local inventory API](docs/api.md) validates six CSVs atomically and returns
 observed inventory, return and cost metrics. Keep it on loopback with synthetic
 data. There is no authentication, persistent storage or AWS deployment yet.
-The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. Simulation and monitoring remain planned.
+The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. The [What-if Simulator](docs/api.md#what-if-simulator) compares hypothetical exits without changing imported data. Monitoring remains planned.
 
 ## Local development
 

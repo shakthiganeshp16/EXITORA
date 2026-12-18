@@ -169,3 +169,28 @@ Paused listings, incomplete inputs and unsupported forecasts are excluded.
   cash cost and can be negative despite positive net gain. Decimal amounts
   are strings. Keep precision until presentation. Results are conditional
   comparisons, not guaranteed savings or estimates of total seller profit.
+
+## What-if Simulator
+
+Local POST routes under /api/v1/datasets/{dataset_id} are /simulate and
+/products/{sku}/simulate. Example synthetic sensitivity inputs:
+
+```json
+{"exit_date":"2027-01-19","horizon":90,"changes":{"exposure_multiplier":1.25,"extra_holding":"0.05","recovery_rate":"0.80","liquidation":"2.00"}}
+```
+
+Choose a date from the reference day through the horizon (1–180 days, default
+90). It compares a fixed date without constraining the optimized date. Omit
+changes for unchanged economics. Use decimal strings for financial inputs.
+Storage overrides storage per unit in the existing period (key storage).
+Extra holding is per unit per day. Liquidation is per unit. Recovery rate
+retains 0–1 of P5 condition-weighted resale. Exposure scales only future
+request probability (0–10 multiplier capped at 100% probability per cohort).
+Known pending units retain their original receipt timing.
+
+All values are conditional estimates. The synthetic flag identifies generated
+data. Compare each low/base/high strategy to the original P5 recommendation
+under the corresponding exposure scenario and same horizon. Positive expense
+changes mean increased spending. Late units indicate potential post-exit exposure.
+Impacts change one input at a time, so shifts need not add up. Portfolio inputs
+apply uniformly. Excluded SKUs do not enter totals. No changes are persisted.
