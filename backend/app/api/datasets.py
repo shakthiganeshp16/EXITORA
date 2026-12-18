@@ -1,5 +1,6 @@
 """Local-only inventory endpoints. Each application owns its registry."""
 import json
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -11,6 +12,8 @@ from app.models.inventory import (
 )
 from app.repositories.inventory import InventoryRepository
 from app.repositories.registry import Conflict, Registry
+from app.services.forecast import Forecast, forecast
+from app.services.hazards import Fit
 from app.services.analytics import Metrics, describe
 from app.services.ingestion import FILES, ImportIssue, parse
 
@@ -142,5 +145,26 @@ def dataset_router() -> APIRouter:
         return Detail(product=product, latest_snapshot=snapshots[-1] if snapshots else None,
                       costs=repo.cost(sku), cohorts=repo.cohorts(sku), returns=repo.returns(sku),
                       metrics=describe(repo, sku))
+
+    def project(dataset_id: str, horizon: int, sku: str | None = None) -> Forecast:
+        repo = lookup(dataset_id)
+        if sku is not None:
+            try:
+                repo.product(sku)
+            except KeyError:
+                raise HTTPException(404, {"message": "unknown SKU"}) from None
+        cutoff = repo.metadata.reference_date
+        if (date.max - cutoff).days < horizon:
+            raise HTTPException(422, {"message": "forecast exceeds supported calendar"})
+        return forecast(Fit(repo, cutoff), horizon, sku)
+
+    @router.get("/{dataset_id}/forecast")
+    def portfolio_forecast(dataset_id: str, horizon: Annotated[int, Query(ge=1, le=180)] = 90) -> Forecast:
+        return project(dataset_id, horizon)
+
+    @router.get("/{dataset_id}/products/{sku}/forecast")
+    def product_forecast(dataset_id: str, sku: str,
+                         horizon: Annotated[int, Query(ge=1, le=180)] = 90) -> Forecast:
+        return project(dataset_id, horizon, sku)
 
     return router
