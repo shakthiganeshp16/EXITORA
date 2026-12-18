@@ -1,9 +1,12 @@
 """Select one base-case date per active listing and stress-test that decision."""
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
 
-from app.models.inventory import Currency, Record
+from pydantic import Field
+
+from app.models.inventory import Amount, Currency, Record
 from app.repositories.inventory import InventoryRepository
 from app.services.exit_costs import Breakdown, Charges, ZERO, best, evaluate
 from app.services.forecast import LEVELS, Support, forecast
@@ -62,6 +65,20 @@ class Portfolio(Record):
     decisions: list[Decision]
 
 
+class Adjustments(Record):
+    exposure_multiplier: float = Field(default=1, ge=0, le=10, strict=True)
+    storage: Amount | None = None
+    extra_holding: Amount | None = None
+    recovery_rate: Amount = Field(default=Decimal(1), le=1)
+    liquidation: Amount | None = None
+
+
+@dataclass(frozen=True)
+class Plan:
+    decision: Decision
+    paths: dict[str, list[Breakdown]] | None = None
+
+
 class Optimizer:
     def __init__(self, repo: InventoryRepository, horizon: int = 90, charges: Charges = Charges()):
         self.repo = repo
@@ -79,15 +96,23 @@ class Optimizer:
                         self.conditions[key][r.condition] += r.quantity
 
     def decide(self, sku: str) -> Decision:
+        return self.plan(sku).decision
+
+    def plan(self, sku: str, changes: Adjustments = Adjustments()) -> Plan:
         with localcontext() as ctx:
             ctx.prec = 60
-            return self._decide(sku)
+            return self._decide(sku, changes)
 
-    def _decide(self, sku: str) -> Decision:
+    def _decide(self, sku: str, changes: Adjustments) -> Plan:
         product = self.repo.product(sku)
         cost = self.repo.cost(sku)
+        if cost is not None:
+            overrides = changes.model_dump(include={"storage", "liquidation"}, exclude_none=True)
+            cost = cost.model_copy(update=overrides)
+        charges = self.charges.model_copy(update=changes.model_dump(
+            include={"extra_holding"}, exclude_none=True))
         observations = self.repo.snapshots(sku)
-        projection = forecast(self.fit, self.horizon, sku)
+        projection = forecast(self.fit, self.horizon, sku, exposure_multiplier=changes.exposure_multiplier)
         support = projection.evidence[sku]
         closed = product.listing_status == "closed"
         warnings = []
@@ -95,15 +120,15 @@ class Optimizer:
                       proposed_end=product.proposed_end, horizon=self.horizon,
                       evidence=support, warnings=warnings)
 
-        def skip(reason: str) -> Decision:
-            return Decision(**common, status="unavailable", explanation=reason)
+        def skip(reason: str) -> Plan:
+            return Plan(Decision(**common, status="unavailable", explanation=reason))
 
         for name, pool in (("request", support.requests), ("receipt", support.receipts)):
             if pool.source != "sku" or pool.quality != "moderate":
                 warnings.append(f"{name} evidence {pool.source} ({pool.quality})")
-        if self.charges.disposal is None:
+        if charges.disposal is None:
             warnings.append("Disposal rate missing. Only removal with liquidation evaluated.")
-        if self.charges.extra_holding is None:
+        if charges.extra_holding is None:
             warnings.append("Holding includes storage only.")
         if product.listing_status == "paused":
             return skip("Paused listing needs a reactivation decision.")
@@ -125,6 +150,7 @@ class Optimizer:
                 mix = self.conditions[key]
                 if mix.total() >= 10:
                     resale = sum(getattr(cost, "resale_" + k) * n for k, n in mix.items()) / mix.total()
+                    resale *= changes.recovery_rate
                     common.update(resale_source=key[0], resale_per_unit=resale)
                     if key[0] != "sku":
                         warnings.append(f"Resale condition mix pooled at {key[0]} level.")
@@ -134,11 +160,11 @@ class Optimizer:
 
         paths = {level: evaluate(self.day, stock, cost, product.acquisition_cost, resale,
                                  projection.pending_receipts, scenario.new_receipts,
-                                 self.charges, closed=closed)
+                                 charges, closed=closed)
                  for level, scenario in projection.scenarios.items()}
         if closed:
-            return Decision(**common, status="closed", explanation="Already closed. No new closure fee.",
-                            closed_exposure={k: rows[0] for k, rows in paths.items()})
+            return Plan(Decision(**common, status="closed", explanation="Already closed. No new closure fee.",
+                            closed_exposure={k: rows[0] for k, rows in paths.items()}))
 
         choice = best(paths["base"])
         offset = (choice.exit_date - self.day).days
@@ -163,8 +189,8 @@ class Optimizer:
                       f"improves net by {gain:.2f} {product.currency} versus immediate exit.")
         else:
             reason = "Exit now. No tested delay improves base net recovery."
-        return Decision(**common, status="recommended", recommended_date=choice.exit_date,
-                        explanation=reason, comparisons=comparisons)
+        return Plan(Decision(**common, status="recommended", recommended_date=choice.exit_date,
+                        explanation=reason, comparisons=comparisons), paths)
 
     def portfolio(self) -> Portfolio:
         decisions = [self.decide(p.sku) for p in self.repo.products()]

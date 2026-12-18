@@ -95,7 +95,10 @@ def aggregate(rows: list[Scenario], pending: Curve | None, horizon: int) -> Scen
 LEVELS = ("low", "base", "high")
 
 
-def forecast(fit: Fit, horizon: int = 90, sku: str | None = None) -> Forecast:
+def forecast(fit: Fit, horizon: int = 90, sku: str | None = None, *,
+             exposure_multiplier: float = 1.0) -> Forecast:
+    if not 0 <= exposure_multiplier <= 10:
+        raise ValueError("exposure multiplier outside 0–10")
     if not 1 <= horizon <= 180 or (date.max - fit.cutoff).days < horizon:
         raise ValueError("horizon must span 1–180 representable future dates")
     keys = [sku] if sku is not None else sorted(fit.history)
@@ -135,7 +138,7 @@ def forecast(fit: Fit, horizon: int = 90, sku: str | None = None) -> Forecast:
                 mass, probability = distribution(REQUEST, req, start, days, horizon)
             projections = {}
             for level, factor in zip(LEVELS, (1 - spread, 1, 1 + spread), strict=True):
-                scale = min(factor, 1 / probability) if probability else 0
+                scale = min(factor * exposure_multiplier, 1 / probability) if probability else 0
                 total = left * min(1.0, probability * scale)
                 result = None if unknown else curve(mass * scale * left, total)
                 paths[level].append(result)
