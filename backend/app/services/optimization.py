@@ -194,6 +194,9 @@ class Optimizer:
 
     def portfolio(self) -> Portfolio:
         decisions = [self.decide(p.sku) for p in self.repo.products()]
+        return self.summarize(decisions)
+
+    def summarize(self, decisions: list[Decision]) -> Portfolio:
         included = [d for d in decisions if d.comparisons]
         totals = {}
         with localcontext() as ctx:

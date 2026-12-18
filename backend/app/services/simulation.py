@@ -8,7 +8,7 @@ from app.models.inventory import Currency, Day, Record
 from app.repositories.inventory import InventoryRepository
 from app.services.exit_costs import Breakdown
 from app.services.forecast import LEVELS
-from app.services.optimization import Adjustments, Optimizer
+from app.services.optimization import Adjustments, Decision, Optimizer, Plan
 
 
 class SimulationInput(Record):
@@ -105,13 +105,16 @@ class Simulator:
         self.meta = repo.metadata
 
     def run(self, sku: str) -> Simulation:
+        return self.compare_with_baseline(sku)[1]
+
+    def compare_with_baseline(self, sku: str) -> tuple[Decision, Simulation]:
         with localcontext() as context:
             context.prec = 60
-            return self._run(sku)
+            original = self.engine.plan(sku)
+            return original.decision, self._run(sku, original)
 
-    def _run(self, sku: str) -> Simulation:
+    def _run(self, sku: str, original: Plan) -> Simulation:
         changes = self.inputs.changes
-        original = self.engine.plan(sku)
         baseline = original.decision
         fields = changes.model_dump(exclude_defaults=True)
         plan = self.engine.plan(sku, changes) if fields else original
@@ -153,6 +156,9 @@ class Simulator:
 
     def portfolio(self) -> PortfolioSimulation:
         rows = [self.run(p.sku) for p in self.engine.repo.products()]
+        return self.summarize(rows)
+
+    def summarize(self, rows: list[Simulation]) -> PortfolioSimulation:
         included = [r for r in rows if r.scenarios]
         totals = {}
         with localcontext() as context:
