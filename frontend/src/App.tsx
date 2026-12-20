@@ -1,68 +1,122 @@
-import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { useState, useEffect, Component, type ReactNode } from 'react'
+import { api, useLoad, invalid, productPath } from './api'
+import { Shell, pages, type Page } from './Shell'
+import { Action, Choice, Empty, Pending, href, type Context } from './ui'
+import type { Meta } from './types'
+import Landing from './Landing'
+import Data from './Data'
+import Overview from './Overview'
 
-const api = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
-
-export default function App() {
-  const [attempt, setAttempt] = useState(0)
-  const [status, setStatus] = useState<'Checking' | 'Connected' | 'Unavailable'>('Checking')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 6000)
-    let active = true
-    async function check() {
-      try {
-        const response = await fetch(api + '/health', {
-          signal: controller.signal, cache: 'no-store',
-        })
-        const healthy = response.ok && (await response.json()).status === 'ok'
-        if (active) setStatus(healthy ? 'Connected' : 'Unavailable')
-      } catch {
-        if (active) setStatus('Unavailable')
-      } finally {
-        clearTimeout(timeout)
-      }
-    }
-    void check()
-    return () => {
-      active = false
-      clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [attempt])
-
+class Boundary extends Component<{ children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? (
+      <Pending error={invalid} retry={() => location.reload()} />
+    ) : (
+      this.props.children
+    )
+  }
+}
+function View({ page, ctx }: { page: Page; ctx: Context }) {
+  return <Overview {...ctx} />
+}
+function Insights({ page, meta, sku }: { page: Page; meta: Meta; sku: string }) {
+  const id = meta.dataset_id
+  const result = useLoad(id, (s) => api.inventory(id, s))
+  if (!result.data) return <Pending {...result} />
+  const items = result.data
+  const item = sku ? items.find((i) => i.product.sku === sku) : items[0]
+  if (!item)
+    return (
+      <Empty>
+        SKU unavailable.<Action to={href('inventory', id)}>View inventory</Action>
+      </Empty>
+    )
+  const path = productPath(id, item.product.sku)
   return (
-    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-6 sm:px-12">
-      <header className="flex items-center gap-3 border-b border-border py-6 text-lg font-bold tracking-[.14em]">
-        <img src="/mark.svg" alt="" width="36" height="36" /> EXITORA
-      </header>
-      <main className="my-auto grid items-center gap-12 py-16 lg:grid-cols-[1.35fr_1fr]">
-        <section>
-          <p className="mb-5 text-sm font-medium text-muted-foreground">
-            Predictive Seasonal Inventory Exit Intelligence
-          </p>
-          <h1 className="text-[clamp(2.2rem,5vw,4rem)] leading-[1.08] font-semibold tracking-[-.055em]">
-            End the season.<br /><span className="text-ring">Preserve the value.</span>
-          </h1>
-        </section>
-        <section className="rounded-2xl border border-border bg-white p-6 shadow-xs sm:p-8">
-          <h2 className="text-xl font-semibold tracking-tight">API connection</h2>
-          <div role="status" className="my-6 flex items-center gap-3 border-y border-border py-5">
-            <span className={'size-2.5 rounded-full ' + (status === 'Connected'
-              ? 'bg-emerald-600' : status === 'Checking' ? 'bg-slate-400' : 'bg-amber-600')} />
-            {status}
-          </div>
-          {status === 'Unavailable' && <p className="mb-5 text-sm text-muted-foreground">
-            Check that the API is running and the configured address is correct.
-          </p>}
-          <Button disabled={status === 'Checking'} onClick={() => {
-            setStatus('Checking')
-            setAttempt(value => value + 1)
-          }}>Check again</Button>
-        </section>
-      </main>
-      <footer className="border-t border-border py-6 text-sm text-muted-foreground">AWS Winter Hacks 2026</footer>
-    </div>
+    <>
+      {['returns', 'optimizer', 'simulator'].includes(page) && (
+        <div className="between">
+          <label>
+            Product
+            <select
+              value={item.product.sku}
+              onChange={(e) => (location.hash = href(page, id, e.target.value))}
+            >
+              {items.map(({ product: p }) => (
+                <option value={p.sku} key={p.sku}>
+                  {p.sku} · {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>
+            {item.product.season} · {item.metrics.currency} · 90 days
+          </small>
+        </div>
+      )}
+      <View
+        key={page + (['inventory', 'overview', 'monitoring'].includes(page) ? id : path)}
+        page={page}
+        ctx={{ meta, items, item, path }}
+      />
+    </>
+  )
+}
+function Workspace({ page, query }: { page: Page; query: URLSearchParams }) {
+  const list = useLoad('datasets', api.datasets)
+  const [added, set] = useState<Meta[]>([])
+  const all = [
+    ...added,
+    ...(list.data || []).filter((m) => !added.some((a) => a.dataset_id === m.dataset_id)),
+  ]
+  const id = query.get('dataset')
+  const meta = id ? all.find((m) => m.dataset_id === id) : all[0]
+  const sku = query.get('sku') || ''
+  function imported(m: Meta) {
+    set((prev) => [m, ...prev.filter((a) => a.dataset_id !== m.dataset_id)])
+    location.hash = href('data', m.dataset_id)
+  }
+  return (
+    <Shell page={page} list={all} meta={meta} sku={sku}>
+      {!list.data ? (
+        <Pending {...list} />
+      ) : page === 'data' ? (
+        <Data meta={meta} onImport={imported} />
+      ) : !meta ? (
+        <Empty>
+          <h2>{id ? 'Dataset unavailable' : 'Start with a dataset'}</h2>
+          <p>Load the synthetic demo or import six CSV files to explore the workspace.</p>
+          <Action to="#data">Data Management</Action>
+        </Empty>
+      ) : (
+        <Insights meta={meta} page={page} sku={sku} />
+      )}
+    </Shell>
+  )
+}
+export default function App() {
+  const [hash, set] = useState(location.hash)
+  useEffect(() => {
+    function changed() {
+      set(location.hash)
+    }
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
+  const [key, query] = hash.slice(1).split('?')
+  const page = Object.hasOwn(pages, key) ? (key as Page) : null
+  useEffect(() => {
+    document.title = 'EXITORA | ' + (page ? pages[page][0] : 'Seasonal inventory exit intelligence')
+    if (page || key === 'home') window.scrollTo(0, 0)
+    else document.getElementById(key)?.scrollIntoView()
+  }, [hash])
+  return (
+    <Boundary key={page ? 'app' : 'landing'}>
+      {page ? <Workspace page={page} query={new URLSearchParams(query)} /> : <Landing />}
+    </Boundary>
   )
 }

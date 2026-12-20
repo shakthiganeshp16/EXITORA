@@ -1,0 +1,132 @@
+.landing .wrap {
+  max-width: 1336px;
+  margin: auto;
+  padding: 52px 40px;
+  gap: 32px;
+}
+.landing header .wrap {
+  padding-block: 16px;
+  gap: 8px;
+}
+.landing header,
+.landing section {
+  border-bottom: 1px solid #e2e8f0;
+}
+.landing header {
+  background: white;
+}
+.landing nav {
+  gap: 26px;
+}
+.landing nav a {
+  font-size: 13px;
+  color: #475569;
+  font-weight: 500;
+}
+.landing h1 {
+  font-size: clamp(38px, 3.55vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  font-weight: 730;
+}
+.landing h2 {
+  font-size: 26px;
+}
+.landing p {
+  max-width: 75ch;
+  line-height: 1.7;
+}
+.landing .hero {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  align-items: center;
+  gap: 5%;
+}
+.hero > .stack:first-child {
+  gap: 24px;
+}
+.hero p {
+  font-size: 16px;
+}
+.hero [data-slot] {
+  height: 44px;
+  padding-inline: 18px;
+}
+.preview {
+  background: #f8fafc;
+  padding: 16px;
+  box-shadow: 0 12px 32px -10px #0f172a22;
+}
+.previewStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+.previewStats > div {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+}
+.previewStats strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 4px;
+}
+.previewStats > div:nth-child(2) {
+  color: #047857;
+}
+.preview h2 {
+  font-size: 14px;
+}
+@media (max-width: 980px) {
+  .landing .hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .landing nav {
+    display: none;
+  }
+  .landing .wrap {
+    padding: 32px 20px;
+  }
+  .landing .columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 580px) {
+  .landing .wrap {
+    padding: 30px 15px;
+  }
+  .landing h1 {
+    font-size: 34px;
+  }
+  .landing h2 {
+    font-size: 22px;
+  }
+  .hero p {
+    font-size: 14px;
+  }
+  .previewStats {
+    grid-template-columns: 1fr;
+  }
+  .previewStats > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px;
+  }
+  .previewStats strong {
+    font-size: 14px;
+  }
+  .preview {
+    padding: 9px;
+  }
+  .hero [data-slot] {
+    padding-inline: 12px;
+  }
+  .landing .logo {
+    font-size: 14px;
+  }
+}

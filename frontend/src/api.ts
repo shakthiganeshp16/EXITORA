@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type {
   Meta,
+  Metrics,
   Portfolio,
   Item,
   Preview,
@@ -95,6 +96,12 @@ export function createClient(accessToken?: () => Promise<string>) {
         s,
         (v) => meta(v.metadata) && v.counts && ['created', 'unchanged'].includes(v.status),
         files,
+      ),
+    summary: (id: string, s: AbortSignal) =>
+      request<{ metadata: Meta; metrics: Metrics }>(
+        '/' + enc(id) + '/summary',
+        s,
+        (v) => v.metadata.dataset_id === id && v.metrics.currency,
       ),
     inventory: (id: string, s: AbortSignal) =>
       request<Item[]>(

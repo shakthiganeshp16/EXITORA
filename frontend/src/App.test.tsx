@@ -8,7 +8,9 @@ afterEach(() => {
 })
 
 it('checks the health endpoint and recovers after retry', async () => {
-  const request = vi.fn().mockRejectedValueOnce(new Error('offline'))
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(Response.json({ status: 'ok' }))
   vi.stubGlobal('fetch', request)
   render(<App />)
