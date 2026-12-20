@@ -1,3 +1,4 @@
+import { accessToken, hosted } from './auth'
 import { useEffect, useState } from 'react'
 import type {
   Meta,
@@ -150,7 +151,7 @@ export function createClient(accessToken?: () => Promise<string>) {
       request<Simulation>(path + '/simulate', s, (v) => v.sku && v.impacts && v.explanation, input),
   }
 }
-export const api = createClient()
+export const api = createClient(hosted ? accessToken : undefined)
 
 export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>) {
   const [attempt, set] = useState(0)

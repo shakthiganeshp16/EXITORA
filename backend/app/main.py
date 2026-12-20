@@ -17,7 +17,8 @@ def create_app(settings: Settings, store: DatasetStore | None = None, *,
     api = FastAPI(title="EXITORA")
     install_errors(api)
     api.add_middleware(
-        CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST"]
+        CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"]
     )
     api.include_router(router)
     if settings.storage_backend == "aws":

@@ -66,8 +66,26 @@ Resources:
     Properties:
       UserPoolId: !Ref Users
       GenerateSecret: false
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      CallbackURLs: [!Sub '${WebOrigin}/']
+      LogoutURLs: [!Sub '${WebOrigin}/']
+      EnableTokenRevocation: true
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 1
+      TokenValidityUnits: {AccessToken: minutes, IdToken: minutes, RefreshToken: days}
       PreventUserExistenceErrors: ENABLED
       ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+  LoginDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref Users
+      Domain: !Sub
+        - 'exitora-${Id}'
+        - Id: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
   AccessLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -234,6 +252,8 @@ Outputs:
     Value: !Ref DailyWorker
   WorkerLogGroup:
     Value: !Ref MonitorLogs
+  LoginUrl:
+    Value: !Sub 'https://${LoginDomain}.auth.${AWS::Region}.amazoncognito.com'
   ApiUrl:
     Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   FunctionName:

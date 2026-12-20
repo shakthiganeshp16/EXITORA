@@ -1,3 +1,4 @@
+import { hosted, signOut } from './auth'
 import { useState, type ReactNode } from 'react'
 import {
   LayoutDashboard,
@@ -61,6 +62,11 @@ export function Shell({
               </a>
             </div>
           ))}
+          {hosted && (
+            <Button variant="outline" className="mt-3" onClick={signOut}>
+              Sign out
+            </Button>
+          )}
         </nav>
       </aside>
       <div>

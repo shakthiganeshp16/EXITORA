@@ -30,6 +30,11 @@ def test_configuration_and_headers():
         assert client.post(BASE + "/import", json={}).status_code == 401
         response = client.get(BASE, headers={"Origin": "https://elsewhere.example"})
         assert "access-control-allow-origin" not in response.headers
+        preflight = client.options(BASE, headers={"Origin": "https://app.example",
+                                  "Access-Control-Request-Method": "POST",
+                                  "Access-Control-Request-Headers": "authorization,content-type"})
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == "https://app.example"
 
 
 def test_gateway_auth_and_persistence(files):
@@ -60,7 +65,12 @@ def test_gateway_auth_and_persistence(files):
     assert invoke(BASE + "/import", first, files)[0] == 201
     assert invoke(BASE + "/import", first, files)[0] == 200
     assert invoke(BASE + "/demo/dashboard", first)[1]["metadata"]["synthetic"]
+    assert invoke(BASE + "/demo/monitor", first, {"refresh": True})[0] == 200
+    assert invoke(BASE + "/demo/monitor", first)[1]["reports"]
+    assert invoke(BASE + "/demo/monitor", second)[0] == 404
+    assert invoke(BASE + "/demo/monitor", None)[0] == 401
     assert invoke(BASE, second) == (200, [])
     assert invoke(BASE + "/demo/dashboard", second)[0] == 404
     assert invoke(BASE + "/import", second, files)[0] == 201
+    assert invoke(BASE + "/demo/monitor", second)[1]["reports"] == []
     assert len(bucket.saved) == 12

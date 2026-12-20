@@ -1,3 +1,4 @@
+import { hosted, signOut } from './auth'
 import {
   ArrowRight,
   ChartSpline,
@@ -187,9 +188,15 @@ export default function Landing() {
           <p>
             Planned deployment in Mumbai uses Amplify Hosting, Cognito and API Gateway to reach FastAPI
             on Lambda. DynamoDB stores inventory, S3 holds source files and CloudWatch collects logs.
-            Live deployment and scheduled monitoring are pending.
+            EventBridge runs the daily risk monitor in the AWS configuration. Local mode uses manual
+            refresh.
           </p>
           <div className="row">
+            {hosted && (
+              <Button variant="outline" onClick={signOut}>
+                Sign out
+              </Button>
+            )}
             <strong>API connection</strong>
             <span role="status">
               {health.data ? 'Connected' : health.error ? 'Unavailable' : 'Checking'}
