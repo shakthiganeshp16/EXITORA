@@ -126,7 +126,7 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
 
     @router.get("")
     def datasets() -> list[DatasetMetadata]:
-        return [entry.repository.metadata for entry in registry.entries()]
+        return registry.metadata()
 
     @router.get("/{dataset_id}/summary")
     def summary(dataset_id: str) -> Summary:

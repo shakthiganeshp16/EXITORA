@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from app.models.inventory import Dataset, Record
+from app.models.inventory import Dataset, DatasetMetadata, Record
 from app.repositories.inventory import InventoryRepository, MemoryInventory
 
 COLLECTIONS = ("products", "cohorts", "returns", "snapshots", "costs")
@@ -38,6 +38,7 @@ class Entry:
 
 class DatasetStore(Protocol):
     """Bound to one trusted seller scope by the application."""
+    def metadata(self) -> list[DatasetMetadata]: ...
     def entries(self) -> list[Entry]: ...
     def get(self, dataset_id: str) -> InventoryRepository: ...
     def publish(self, dataset: Dataset) -> tuple[Entry, bool]: ...
@@ -57,6 +58,9 @@ class Registry:
     def __init__(self, archive: DatasetArchive | None = None) -> None:
         self.archive = archive
         self._entries: dict[str, Entry] = {}
+
+    def metadata(self) -> list[DatasetMetadata]:
+        return [entry.repository.metadata for entry in self.entries()]
 
     def entries(self) -> list[Entry]:
         return [self._entries[key] for key in sorted(self._entries)]
