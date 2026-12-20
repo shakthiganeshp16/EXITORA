@@ -45,7 +45,7 @@ def test_gateway_auth_and_persistence(files):
                  "headers": {"host": "localhost", "content-type": "application/json"},
                  "requestContext": {"http": {"method": "POST" if body else "GET",
                                              "path": path, "sourceIp": "127.0.0.1"},
-                                    "authorizer": {"jwt": {"claims": claims}}},
+                                    "authorizer": None if claims is None else {"jwt": {"claims": claims}}},
                  "body": json.dumps(body) if body else None, "isBase64Encoded": False}
         response = handler(event, {})
         return response["statusCode"], json.loads(response["body"])
@@ -54,6 +54,7 @@ def test_gateway_auth_and_persistence(files):
     second = first | {"sub": "B"}
     assert invoke("/health", None)[0] == 200
     assert invoke(BASE, None)[0] == 401
+    assert invoke(BASE, [])[0] == 401
     for change in ({"iss": "bad"}, {"client_id": "bad"}, {"token_use": "id"}, {"sub": ""}):
         assert invoke(BASE, first | change)[0] == 403
     assert invoke(BASE + "/import", first, files)[0] == 201

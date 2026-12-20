@@ -39,7 +39,11 @@ def resolver(settings: Settings, factory: CloudFactory) -> Callable[[Request], D
 
     def resolve(request: Request) -> DatasetStore:
         event = request.scope.get("aws.event", {})
-        claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims")
+        claims = event
+        for key in ("requestContext", "authorizer", "jwt", "claims"):
+            if not isinstance(claims, dict):
+                raise HTTPException(401, {"message": "Gateway authentication required"})
+            claims = claims.get(key)
         if event.get("version") != "2.0" or not isinstance(claims, dict):
             raise HTTPException(401, {"message": "Gateway authentication required"})
         seller = claims.get("sub")
