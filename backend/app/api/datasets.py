@@ -2,6 +2,8 @@
 import json
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
+from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -11,17 +13,44 @@ from starlette.concurrency import run_in_threadpool
 from app.models.inventory import (
     Category, CostProfile, DatasetMetadata, InventorySnapshot, Product, ReturnRecord, SalesCohort,
 )
-from app.repositories.inventory import InventoryRepository
+from app.repositories.inventory import InventoryRepository, MemoryInventory
 from app.repositories.registry import Conflict, DatasetStore, Registry
 from app.api.errors import ErrorResponse
 from app.services.dashboard import PortfolioDashboard, ProductDashboard, Workflow
 from app.services.forecast import Forecast, forecast
 from app.services.hazards import Fit
 from app.services.exit_costs import Charges
-from app.services.optimization import Decision, Optimizer, Portfolio
+from app.services.optimization import Decision, Optimizer, Plan, Portfolio
+from app.services.demo import csv_files, generate
 from app.services.analytics import Metrics, describe
 from app.services.simulation import PortfolioSimulation, Simulation, SimulationInput, Simulator
 from app.services.ingestion import FILES, MAX_BYTES, ImportIssue, parse
+
+
+class InventoryRow(BaseModel):
+    product: Product
+    metrics: Metrics
+    costs: CostProfile | None
+
+
+class RecoveryPoint(BaseModel):
+    day: date
+    net: Decimal
+
+
+def recovery_curve(plan: Plan) -> list[RecoveryPoint]:
+    return [RecoveryPoint(day=row.exit_date, net=row.net_recovery)
+            for row in plan.paths["base"]] if plan.paths else []
+
+
+class Preview(BaseModel):
+    decision: Decision
+    curve: list[RecoveryPoint]
+
+
+@lru_cache(maxsize=1)
+def synthetic_demo():
+    return generate(2026, date(2027, 1, 5))
 
 
 class Upload(RootModel[dict[str, str]]):
@@ -131,6 +160,20 @@ def dataset_router(resolve: Callable[[Request], DatasetStore]) -> APIRouter:
     def datasets(request: Request) -> list[DatasetMetadata]:
         return request.state.datasets.metadata()
 
+    @router.get("/demo/files")
+    def demo_files() -> dict[str, str]:
+        return csv_files(synthetic_demo())
+
+    @router.get("/demo/preview")
+    def preview() -> Preview:
+        plan = Optimizer(MemoryInventory(synthetic_demo())).plan("SYN-001")
+        return Preview(decision=plan.decision, curve=recovery_curve(plan))
+
+    @router.get("/{dataset_id}/inventory")
+    def inventory(repo: Repo) -> list[InventoryRow]:
+        return [InventoryRow(product=p, metrics=describe(repo, p.sku), costs=repo.cost(p.sku))
+                for p in repo.products()]
+
     @router.get("/{dataset_id}/summary")
     def summary(repo: Repo) -> Summary:
         return Summary(metadata=repo.metadata, metrics=describe(repo))
@@ -185,6 +228,11 @@ def dataset_router(resolve: Callable[[Request], DatasetStore]) -> APIRouter:
             field = exc.errors(include_input=False)[0]["loc"][0]
             raise HTTPException(422, {"field": field, "message": "expected nonnegative amount"}) from None
         return Optimizer(repo, horizon, charges)
+
+    @router.get("/{dataset_id}/products/{sku}/curve")
+    def curve(sku: str, engine: Annotated[Optimizer, Depends(optimizer)]) -> list[RecoveryPoint]:
+        require_product(engine.repo, sku)
+        return recovery_curve(engine.plan(sku))
 
     @router.get("/{dataset_id}/optimization")
     def portfolio_exit(engine: Annotated[Optimizer, Depends(optimizer)]) -> Portfolio:
