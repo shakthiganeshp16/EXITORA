@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BellOff } from 'lucide-react'
+import Alerts from './Alerts'
 import { Panel, Kpis, Table, Choice, PageRows, Risk, href, fmt, words, risk, type Context } from './ui'
 export default function Monitoring({ items, meta }: Context) {
   const [signal, set] = useState('All signals')
@@ -9,17 +9,7 @@ export default function Monitoring({ items, meta }: Context) {
     .sort((a, b) => groups.indexOf(risk(a)) - groups.indexOf(risk(b)))
   return (
     <>
-      <div className="panel between">
-        <div className="row">
-          <BellOff color="#64748b" />
-          <h2>Continuous monitoring is off</h2>
-        </div>
-        <span className="badge">Snapshot only</span>
-        <p>
-          Scheduled checks, notifications and alert history are unavailable. Signals reflect the selected
-          dataset’s reference date.
-        </p>
-      </div>
+      <Alerts key={meta.dataset_id} id={meta.dataset_id} />
       <Kpis
         rows={groups.map((g) => [g, items.filter((i) => risk(i) === g).length, 'SKUs · primary signal'])}
       />

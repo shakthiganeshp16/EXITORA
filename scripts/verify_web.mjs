@@ -38,15 +38,13 @@ try {
   )
   const files = await get('/demo/files')
   const upload = async (map) =>
-    p
-      .locator('input[type=file]')
-      .setInputFiles(
-        Object.entries(map).map(([name, text]) => ({
-          name,
-          mimeType: 'text/csv',
-          buffer: Buffer.from(text),
-        })),
-      )
+    p.locator('input[type=file]').setInputFiles(
+      Object.entries(map).map(([name, text]) => ({
+        name,
+        mimeType: 'text/csv',
+        buffer: Buffer.from(text),
+      })),
+    )
   await p.goto(url)
   await wait('Gain vs.')
   await p.locator('.plot svg').first().waitFor()
@@ -153,7 +151,18 @@ try {
   assert.equal(await p.getByText('Selected net').count(), 0)
   assert.deepEqual(await get(product + '/optimization'), decision)
   await click('Monitoring Center')
-  await wait('Snapshot only')
+  await wait('Refresh risk')
+  await click('Refresh risk')
+  await wait('affected SKUs')
+  const original = await get(root + '/monitor')
+  assert.equal(original.reports[0].signals.length, 50)
+  assert.ok(original.reports[0].alerts.length > 0)
+  const refreshed = p.waitForResponse(
+    (r) => r.url().endsWith('/monitor') && r.request().method() === 'POST',
+  )
+  await click('Refresh risk')
+  assert.deepEqual((await (await refreshed).json()).reports, original.reports)
+  console.log('persisted alerts', original.reports[0].alerts.length)
   await click('Analyze →')
   await wait('Sales cohort analysis')
   assert.ok(p.url().includes('SYN-006'))
@@ -175,7 +184,7 @@ try {
     returns: 'Sales cohort analysis',
     optimizer: 'Financial recovery vs.',
     simulator: 'Run simulation',
-    monitoring: 'Snapshot only',
+    monitoring: 'affected SKUs',
     data: 'Active dataset',
   }
   for (const width of [1440, 1024, 768, 375, 320]) {

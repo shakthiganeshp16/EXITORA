@@ -11,6 +11,7 @@ import type {
   Inputs,
   Point,
   ImportResult,
+  MonitorHistory,
 } from './types'
 
 const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
@@ -80,6 +81,18 @@ export function createClient(accessToken?: () => Promise<string>) {
   const meta = (m: Meta) =>
     typeof m.dataset_id === 'string' && typeof m.synthetic === 'boolean' && !!m.reference_date
   return {
+    monitor: (id: string, s: AbortSignal, refresh = false) =>
+      request<MonitorHistory>(
+        '/' + enc(id) + '/monitor',
+        s,
+        (v) =>
+          typeof v.scheduled === 'boolean' &&
+          Array.isArray(v.reports) &&
+          v.reports.every(
+            (r) => r.dataset_id === id && Array.isArray(r.signals) && Array.isArray(r.alerts),
+          ),
+        refresh ? {} : undefined,
+      ),
     health: (s: AbortSignal) => request<{ status: string }>('/health', s, (v) => v.status === 'ok'),
     datasets: (s: AbortSignal) => request<Meta[]>('', s, (v) => Array.isArray(v) && v.every(meta)),
     preview: (s: AbortSignal) =>

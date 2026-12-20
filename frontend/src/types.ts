@@ -162,3 +162,28 @@ export type Inputs = {
     liquidation?: string
   }
 }
+export type Signal = {
+  sku: string
+  currency: string
+  risk: string
+  stranded: number | null
+  pending: number | null
+  arrivals: string | null
+  holding: string | null
+  storage: string | null
+  period: string | null
+  exit: string | null
+  status: string
+}
+export type Change = Exclude<keyof Signal, 'sku' | 'currency'> | 'initial'
+export type MonitorReport = {
+  dataset_id: string
+  reference_date: string
+  synthetic: boolean
+  baseline: string | null
+  baseline_date: string | null
+  created: string
+  signals: Signal[]
+  alerts: { sku: string; before: Signal | null; current: Signal; changes: Change[] }[]
+}
+export type MonitorHistory = { reports: MonitorReport[]; scheduled: boolean; refreshed: string | null }
