@@ -1,7 +1,10 @@
+import Inventory from './Inventory'
+import Returns from './Returns'
+import Monitoring from './Monitoring'
 import { useState, useEffect, Component, type ReactNode } from 'react'
 import { api, useLoad, invalid, productPath } from './api'
 import { Shell, pages, type Page } from './Shell'
-import { Action, Choice, Empty, Pending, href, type Context } from './ui'
+import { Action, Empty, Pending, href, type Context } from './ui'
 import type { Meta } from './types'
 import Landing from './Landing'
 import Data from './Data'
@@ -21,6 +24,9 @@ class Boundary extends Component<{ children: ReactNode }> {
   }
 }
 function View({ page, ctx }: { page: Page; ctx: Context }) {
+  if (page === 'inventory') return <Inventory {...ctx} />
+  if (page === 'returns') return <Returns {...ctx} />
+  if (page === 'monitoring') return <Monitoring {...ctx} />
   return <Overview {...ctx} />
 }
 function Insights({ page, meta, sku }: { page: Page; meta: Meta; sku: string }) {

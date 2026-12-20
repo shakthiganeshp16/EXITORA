@@ -12,6 +12,7 @@ export type Metrics = {
   stranded_acquisition_value: string | null
   indicators: Record<string, string[]>
 } & Record<
+  | 'awaiting_resolution'
   | 'awaiting_receipt'
   | 'stranded'
   | 'sellable'
