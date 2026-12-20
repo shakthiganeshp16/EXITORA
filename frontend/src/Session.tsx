@@ -1,5 +1,5 @@
 import { useState, useEffect, type ReactNode } from 'react'
-import { configure } from './auth'
+import { configure, enterSellerWorkspace } from './auth'
 import { Button, Logo } from './ui'
 
 export default function Session({ children }: { children: ReactNode }) {
@@ -26,7 +26,7 @@ export default function Session({ children }: { children: ReactNode }) {
     })
     const unsubscribe = session.events.addAccessTokenExpired(() => {
       void session.removeUser()
-      set('signed out')
+      location.replace('/')
     })
     const url = new URL(location.href)
     if (url.searchParams.has('code') || url.searchParams.has('error')) {
@@ -35,14 +35,15 @@ export default function Session({ children }: { children: ReactNode }) {
         .signinRedirectCallback(url.href)
         .then((user) => {
           if (!user.access_token || user.expired) throw Error()
+          enterSellerWorkspace()
           history.replaceState(null, '', '/#data')
           set('ready')
         })
         .catch(() => set('error'))
-    } else set('signed out')
+    } else set(url.searchParams.has('signin') ? 'error' : 'signed out')
     return unsubscribe
   }, [])
-  if (status === 'local' || status === 'ready') return children
+  if (status === 'local' || status === 'ready' || status === 'signed out') return children
   return (
     <main className="min-h-dvh grid place-items-center p-4">
       <div className="panel stack max-w-md">
@@ -59,6 +60,7 @@ export default function Session({ children }: { children: ReactNode }) {
               in Data Management.
             </p>
             {status === 'error' && <p role="alert">Sign-in failed or expired. Please try again.</p>}
+            <a href="/">Return to public demo</a>
             <Button onClick={login}>Sign in with Cognito</Button>
           </>
         )}

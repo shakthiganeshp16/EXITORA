@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { FileSpreadsheet, CloudUpload, Database } from 'lucide-react'
+import { publicDemo, signIn } from './auth'
 import { api, useLoad } from './api'
 import type { Meta, ImportResult } from './types'
 import { Panel, Button, Notice, Action, href, Stats, Pending, fmt } from './ui'
@@ -111,6 +112,12 @@ export default function Data({ meta, onImport }: { meta?: Meta; onImport: (m: Me
         </div>
       )}
       <div className="split">
+        {publicDemo ? (
+          <Panel title="Synthetic demonstration">
+            <p>Explore 50 seasonal products. Simulations are temporary and leave this dataset unchanged.</p>
+            <Button variant="outline" onClick={signIn}>Sign in to import private CSVs</Button>
+          </Panel>
+        ) : (
         <Panel title="Import inventory">
           <div
             className="stack items-center text-center border-2 border-dashed border-slate-300 rounded-xl p-5 bg-slate-50"
@@ -161,6 +168,7 @@ export default function Data({ meta, onImport }: { meta?: Meta; onImport: (m: Me
             </Button>
           </div>
         </Panel>
+        )}
         {meta ? (
           <Summary meta={meta} />
         ) : (

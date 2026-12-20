@@ -1,4 +1,4 @@
-import { accessToken, hosted } from './auth'
+import { accessToken, hosted, publicDemo } from './auth'
 import { useEffect, useState } from 'react'
 import type {
   Meta,
@@ -34,13 +34,16 @@ function errorMessage(status: number, body: unknown) {
   return 'Request failed (' + status + '). Check your inputs.'
 }
 
-export function createClient(accessToken?: () => Promise<string>) {
+export function createClient(accessToken?: () => Promise<string>, demo = () => false) {
+  const samples = new Map<string, unknown>()
   async function request<T>(
     path: string,
     signal: AbortSignal,
     check: (v: T) => unknown,
     payload?: unknown,
   ): Promise<T> {
+    const isDemo = demo() && path !== '/health'
+    if (isDemo && !payload && samples.has(path)) return samples.get(path) as T
     const controller = new AbortController()
     const cancel = () => controller.abort()
     signal.addEventListener('abort', cancel, { once: true })
@@ -48,12 +51,13 @@ export function createClient(accessToken?: () => Promise<string>) {
     try {
       const headers = new Headers()
       if (payload) headers.set('Content-Type', 'application/json')
-      if (accessToken && path !== '/health') {
+      if (accessToken && !isDemo && path !== '/health') {
         if (!base.startsWith('https://')) throw Error('Authentication requires HTTPS.')
         headers.set('Authorization', 'Bearer ' + (await accessToken()))
       }
       signal.throwIfAborted()
-      const res = await fetch(base + (path === '/health' ? '' : root) + path, {
+      const prefix = isDemo ? '/demo/datasets' : root
+      const res = await fetch(base + (path === '/health' ? '' : prefix) + path, {
         headers,
         signal: controller.signal,
         cache: 'no-store',
@@ -66,7 +70,10 @@ export function createClient(accessToken?: () => Promise<string>) {
       const value = await res.json().catch(() => null)
       if (!res.ok) throw Error(errorMessage(res.status, value))
       try {
-        if (value && check(value)) return value
+        if (value && check(value)) {
+          if (isDemo && !payload) samples.set(path, value)
+          return value
+        }
       } catch {
         /* invalid response */
       }
@@ -151,7 +158,7 @@ export function createClient(accessToken?: () => Promise<string>) {
       request<Simulation>(path + '/simulate', s, (v) => v.sku && v.impacts && v.explanation, input),
   }
 }
-export const api = createClient(hosted ? accessToken : undefined)
+export const api = createClient(hosted ? accessToken : undefined, () => publicDemo)
 
 export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>) {
   const [attempt, set] = useState(0)

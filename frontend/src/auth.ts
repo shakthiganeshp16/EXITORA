@@ -35,6 +35,14 @@ export function configuration(env: Record<string, string | undefined>, origin: s
 export const hosted =
   Boolean(import.meta.env.VITE_COGNITO_POOL_ID) ||
   !['127.0.0.1', 'localhost'].includes(location.hostname)
+export let publicDemo = hosted
+export function enterSellerWorkspace() {
+  publicDemo = false
+}
+export function signIn() {
+  return manager?.signinRedirect().catch(() => location.assign('/?signin=failed'))
+}
+
 let manager: UserManager | undefined
 let logoutUrl: string
 export function configure() {

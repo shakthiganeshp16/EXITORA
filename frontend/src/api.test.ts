@@ -1,5 +1,5 @@
 import { it, expect, afterEach, vi } from 'vitest'
-import { api, invalid } from './api'
+import { api, createClient, invalid } from './api'
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -33,4 +33,19 @@ it('bounds network waits', async () => {
   const result = expect(api.datasets(new AbortController().signal)).rejects.toThrow('timed out')
   await vi.advanceTimersByTimeAsync(30000)
   await result
+})
+
+it('keeps demo requests anonymous and caches only synthetic reads', async () => {
+  const token = vi.fn(async () => 'unused')
+  const client = createClient(token, () => true)
+  const fetcher = vi.fn(async (_url: string, _request: RequestInit) => Response.json([]))
+  vi.stubGlobal('fetch', fetcher)
+  const signal = new AbortController().signal
+  await client.datasets(signal)
+  await client.datasets(signal)
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  const [url, options] = fetcher.mock.calls[0]
+  expect(url).toMatch(/\/demo\/datasets$/)
+  expect(new Headers(options.headers).has('Authorization')).toBe(false)
+  expect(token).not.toHaveBeenCalled()
 })

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { RefreshCw, Activity } from 'lucide-react'
+import { publicDemo } from './auth'
 import { api, useLoad } from './api'
 import { Pending, Notice, Button, Panel, Table, PageRows, fmt, date, cash, href } from './ui'
 import type { MonitorHistory, Change, Signal } from './types'
@@ -64,17 +65,18 @@ export default function Alerts({ id }: { id: string }) {
             </span>
             <h2>Risk monitor</h2>
             <span className="badge">
-              {data.scheduled ? 'Daily schedule configured' : 'Manual refresh'}
+              {publicDemo ? 'Synthetic report' : data.scheduled ? 'Daily schedule configured' : 'Manual refresh'}
             </span>
           </div>
-          <Button onClick={refresh} disabled={busy}>
+          {!publicDemo && <Button onClick={refresh} disabled={busy}>
             <RefreshCw />
             {busy ? 'Recalculating…' : 'Refresh risk'}
-          </Button>
+          </Button>}
         </div>
         <p>
-          Compare 90-day forecasts and exit decisions with the closest earlier compatible import. Upload
-          a new dated snapshot to reflect new activity.
+          {publicDemo
+            ? 'This read-only baseline shows risks calculated from the synthetic inventory.'
+            : 'Compare 90-day forecasts and exit decisions with the closest earlier compatible import. Upload a new dated snapshot to reflect new activity.'}
         </p>
         {data.refreshed && (
           <small role="status">

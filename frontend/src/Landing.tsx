@@ -1,4 +1,4 @@
-import { hosted, signOut } from './auth'
+import { hosted, publicDemo, signIn, signOut } from './auth'
 import {
   ArrowRight,
   ChartSpline,
@@ -100,7 +100,7 @@ export default function Landing() {
             <div className="row">
               <Action to="#overview">Launch dashboard</Action>
               <Button variant="outline" asChild>
-                <a href="#data">
+                <a href={publicDemo ? '#inventory' : '#data'}>
                   <PlayCircle />
                   Explore demo
                 </a>
@@ -169,7 +169,7 @@ export default function Landing() {
           <h2>Plan a seasonal exit</h2>
           <div className="thirds">
             {[
-              'Import six CSV files or load the synthetic demo',
+              'Explore 50 synthetic products or sign in to import CSVs',
               'Analyze inventory and return exposure',
               'Optimize the exit date and test alternatives',
             ].map((t, i) => (
@@ -186,15 +186,15 @@ export default function Landing() {
           <Boxes color="#047857" />
           <h2>Designed for AWS</h2>
           <p>
-            Planned deployment in Mumbai uses Amplify Hosting, Cognito and API Gateway to reach FastAPI
+            The Mumbai deployment uses Amplify Hosting, Cognito and API Gateway to reach FastAPI
             on Lambda. DynamoDB stores inventory, S3 holds source files and CloudWatch collects logs.
             EventBridge runs the daily risk monitor in the AWS configuration. Local mode uses manual
             refresh.
           </p>
           <div className="row">
             {hosted && (
-              <Button variant="outline" onClick={signOut}>
-                Sign out
+              <Button variant="outline" onClick={publicDemo ? signIn : signOut}>
+                {publicDemo ? 'Seller sign in' : 'Sign out'}
               </Button>
             )}
             <strong>API connection</strong>
