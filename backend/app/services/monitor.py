@@ -8,7 +8,6 @@ from app.models.inventory import Record
 from app.repositories.inventory import InventoryRepository
 from app.repositories.registry import DatasetStore
 from app.services.analytics import describe
-from app.services.forecast import forecast
 from app.services.optimization import Optimizer
 
 
@@ -62,17 +61,17 @@ def measure(repo: InventoryRepository) -> dict[str, Signal]:
         sku = p.sku
         m = describe(repo, sku)
         profile = repo.cost(sku)
-        decision = engine.decide(sku)
-        receipts = forecast(engine.fit, horizon, sku).scenarios["base"].total_receipts
+        plan = engine.plan(sku)
+        decision, arrivals = plan.decision, plan.expected_arrivals
         holding = (decision.comparisons["base"].recommended.holding_cost
                    if decision.comparisons else None)
         risk = ("Stranded" if m.stranded else "Pending" if m.awaiting_receipt else
-                "Review" if m.indicators or decision.status == "unavailable" or not receipts else
-                "Exposed" if receipts.expected else "Clear")
+                "Review" if m.indicators or decision.status == "unavailable" or arrivals is None else
+                "Exposed" if arrivals else "Clear")
         result[sku] = Signal(
             sku=sku, season=p.season, asin=p.asin, currency=p.currency, risk=risk,
             stranded=m.stranded, pending=m.awaiting_receipt,
-            arrivals=Decimal(str(round(receipts.expected, 2))) if receipts else None,
+            arrivals=Decimal(str(round(arrivals, 2))) if arrivals is not None else None,
             holding=Decimal(format(holding, ".2f")) if holding is not None else None,
             storage=profile.storage if profile else None, period=profile.storage_period if profile else None,
             exit=decision.recommended_date, status=decision.status,

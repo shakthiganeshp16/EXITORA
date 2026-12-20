@@ -85,3 +85,23 @@ def test_unrelated_seed_does_not_set_baseline(data):
     data["metadata"].update(dataset_id="later", seed=1, reference_date=date(2027, 1, 1))
     repo = store.publish(Dataset(**data))[0].repository
     assert refresh(store, repo, False).reports[0].baseline is None
+
+
+def test_equal_observations_do_not_repeat_stranded_alerts(data):
+    store = Registry()
+    store.publish(Dataset(**data))
+    data["metadata"].update(dataset_id="later", reference_date=date(2027, 1, 1))
+    repo = store.publish(Dataset(**data))[0].repository
+    report = refresh(store, repo, False).reports[0]
+    assert report.baseline == "demo" and report.alerts == []
+    assert report.signals[0].risk == "Stranded"
+    assert report.signals[0].arrivals == 0
+
+
+def test_forecast_reused_for_every_decision():
+    from app.services.forecast import forecast
+    from app.repositories.inventory import MemoryInventory
+    engine = Optimizer(MemoryInventory(generate(2026, date(2027, 1, 5))))
+    for sku in ("SYN-001", "SYN-006", "SYN-007"):
+        expected = forecast(engine.fit, 90, sku).scenarios["base"].total_receipts
+        assert engine.plan(sku).expected_arrivals == (expected.expected if expected else None)

@@ -77,6 +77,7 @@ class Adjustments(Record):
 class Plan:
     decision: Decision
     paths: dict[str, list[Breakdown]] | None = None
+    expected_arrivals: float | None = None
 
 
 class Optimizer:
@@ -113,6 +114,8 @@ class Optimizer:
             include={"extra_holding"}, exclude_none=True))
         observations = self.repo.snapshots(sku)
         projection = forecast(self.fit, self.horizon, sku, exposure_multiplier=changes.exposure_multiplier)
+        receipts = projection.scenarios["base"].total_receipts
+        arrivals = None if receipts is None else receipts.expected
         support = projection.evidence[sku]
         closed = product.listing_status == "closed"
         warnings = []
@@ -121,7 +124,8 @@ class Optimizer:
                       evidence=support, warnings=warnings)
 
         def skip(reason: str) -> Plan:
-            return Plan(Decision(**common, status="unavailable", explanation=reason))
+            return Plan(Decision(**common, status="unavailable", explanation=reason),
+                        expected_arrivals=arrivals)
 
         for name, pool in (("request", support.requests), ("receipt", support.receipts)):
             if pool.source != "sku" or pool.quality != "moderate":
@@ -164,7 +168,8 @@ class Optimizer:
                  for level, scenario in projection.scenarios.items()}
         if closed:
             return Plan(Decision(**common, status="closed", explanation="Already closed. No new closure fee.",
-                            closed_exposure={k: rows[0] for k, rows in paths.items()}))
+                            closed_exposure={k: rows[0] for k, rows in paths.items()}),
+                        expected_arrivals=arrivals)
 
         choice = best(paths["base"])
         offset = (choice.exit_date - self.day).days
@@ -190,7 +195,7 @@ class Optimizer:
         else:
             reason = "Exit now. No tested delay improves base net recovery."
         return Plan(Decision(**common, status="recommended", recommended_date=choice.exit_date,
-                        explanation=reason, comparisons=comparisons), paths)
+                        explanation=reason, comparisons=comparisons), paths, arrivals)
 
     def portfolio(self) -> Portfolio:
         decisions = [self.decide(p.sku) for p in self.repo.products()]
