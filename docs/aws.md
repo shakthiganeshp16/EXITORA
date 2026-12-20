@@ -2,12 +2,12 @@
 
 Local verification uses controlled S3 and DynamoDB doubles and API Gateway v2
 events sent directly to Mangum. No AWS account is required for those checks.
-Live deployment and verification are pending account activation and payment verification.
+[Production demo](https://main.d3vcaqokkg2vra.amplifyapp.com/) runs in Mumbai on the Free Plan.
 
 ## Services and trust boundary
 
 SAM and CloudFormation manage the [stack](../infrastructure/template.yaml) in
-ap-south-1. API Gateway HTTP API serves public GET /health and protects business
+ap-south-1. API Gateway HTTP API exposes GET /health and synthetic /demo routes. It protects /api/v1 seller
 routes with a [JWT authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html).
 Cognito Lite uses admin-created users and a public SRP client. Use access tokens.
 Lambda runs Python 3.12, FastAPI and Mangum. Only trust invocations through this
@@ -17,8 +17,8 @@ write function logs, read/query/write the on-demand DynamoDB table and read/writ
 the private S3 sellers/ prefix. Application code enforces seller isolation.
 
 CloudWatch retains access and function logs for seven days. API Gateway is
-throttled at two requests per second with a burst of five. Reserved concurrency
-limits the API to three invocations and the daily worker to one. EventBridge
+throttled at two requests per second with a burst of five. Both functions share the regional
+concurrency pool (10 at deployment) without individual reservations. EventBridge
 targets a dedicated Lambda with no S3 permissions and writes limited to
 monitor partitions. Its invocation permission is restricted to the stack rule.
 Local builds do not start a scheduler.
@@ -29,9 +29,8 @@ Local builds do not start a scheduler.
 limit the Free Plan to six months or credit exhaustion, whichever comes first.
 Back up any needed data before closure. The [service catalog](https://aws.amazon.com/free/)
 lists S3 and DynamoDB on both plans. The design uses on-demand services with
-no reserved capacity. Full Free Plan compatibility is **unverified**. Check each
-service and feature above, including SAM artifact creation and IAM permissions,
-in the activated account. Stop if an upgrade is required. No upgrade is authorized.
+no reserved capacity. The deployed configuration used the active Free Plan.
+Do not upgrade or enable paid-only services.
 
 For one month of light synthetic demos, allow **about USD 2 before credits**
 as a planning estimate. Assumptions and rounded allowances follow.
@@ -46,15 +45,11 @@ as a planning estimate. Assumptions and rounded allowances follow.
 | [Amplify Hosting](https://aws.amazon.com/amplify/pricing/) 20 standard build minutes, 1 GB served and 0.1 GB stored | 0.50 |
 | Contingency | 0.75 |
 
-These allowances exclude taxes, significant data transfer, SMS and other
-workloads. Reprice in the [AWS Calculator](https://calculator.aws/) before approval.
-Target zero out-of-pocket spending. Verify credit balance, expiry and coverage
-for every service in Billing. Before provisioning, configure a [zero spend
-budget](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create.html)
-with owner email notification and enable Free Tier usage alerts where available.
-Check notification delivery and credit depletion alerts. Stop if unavailable,
-coverage is uncertain or a paid-only feature is required. Alerts can lag and
-do not cap costs.
+The live static build is packaged locally. Usage can vary with public traffic.
+The account-wide EXITORA-monthly-before-credits budget uses actual monthly costs
+excluding credits and refunds, with owner email alerts above USD 1, 3 and 5.
+USD 5 is a planning threshold. Alerts may lag and cannot stop charges. Check
+Billing for remaining credits, expiry and actual usage.
 
 ## Local preparation
 
@@ -70,92 +65,58 @@ sam build -t infrastructure/template.yaml --region ap-south-1
 if ($LASTEXITCODE) { throw 'Build failed' }
 ```
 
-## Future deployment only
-
-After account activation, [sign in](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html)
-with AWS CLI v2 and verify identity privately. Keep identifiers and tokens out of logs.
-
-```powershell
-aws login --profile exitora --region ap-south-1
-if ($LASTEXITCODE) { throw 'Login failed' }
-$awsArgs = @('--profile','exitora','--region','ap-south-1')
-$identity = aws sts get-caller-identity @awsArgs --output json | ConvertFrom-Json
-if (!$identity.Account -or $identity.Account -ne (Read-Host 'Expected account ID')) { throw 'Check identity' }
-```
-
-Review effective permissions with the account administrator, including explicit
-denies and permission boundaries. The deployer needs CloudFormation stack and
-change set management, SAM transform access, artifact bucket creation/upload,
-creation, tagging, updates and deletion of the listed resources, API Gateway log
-delivery, Lambda resource permissions, and IAM role creation, inline policy
-management and PassRole restricted to the stack's Lambda execution role.
-Use a scoped deployment role. STS success alone cannot verify these permissions.
-
-**Obtain explicit approval before running the next block.** Resolve-S3 may
-create a shared artifact stack and upload files before change set confirmation.
-Review all changes before confirming. Use one trusted HTTPS origin with no path.
-
-```powershell
-$origin = Read-Host 'Trusted web origin'
-sam deploy --template-file .aws-sam/build/template.yaml --stack-name exitora-p8 @awsArgs --resolve-s3 --capabilities CAPABILITY_IAM --parameter-overrides "WebOrigin=$origin" --confirm-changeset --no-fail-on-empty-changeset
-if ($LASTEXITCODE) { throw 'Deployment failed' }
-$outputs = aws cloudformation describe-stacks --stack-name exitora-p8 @awsArgs --query 'Stacks[0].Outputs' --output json | ConvertFrom-Json
-$api = ($outputs | Where-Object OutputKey -eq ApiUrl).OutputValue
-if (!$api) { throw 'Missing API URL' }
-Invoke-RestMethod "$api/health"
-```
-
 ## Hosting and isolation checks
 
-Deployment remains pending. Do not start provisioning until the account owner has
-verified activation, credits, eligible services and effective permissions, set
-spending notifications and approved the full resource list and estimate. The
-target is zero out of pocket. Do not upgrade the plan.
+The existing EXITORA WEB app serves a single manually published main branch.
+The repository does not automatically publish on push. After an authorized
+change, verify the CLI identity, plan, credits and region. Set PowerShell
+`$awsArgs = @('--profile','exitora','--region','ap-south-1')`. Read the current
+stack's WebOrigin and the dedicated exitora-artifacts- bucket from the existing
+deployment (packaged template CodeUri). Confirm ownership before reuse.
 
-1. After approval, create an Amplify Hosting app in Mumbai linked to the
-   repository's main branch. Use a standard static build, no backend environment,
-   no branch previews or WAF. Pause automatic builds until configured. Use the
-   generated branch HTTPS origin without a trailing slash for WebOrigin above.
-2. Run the SAM commands above after configuring WebOrigin with that branch origin. Confirm all stack outputs including LoginUrl,
-   WorkerName and WorkerLogGroup. The two reserved concurrency limits require
-   sufficient regional quota after AWS's unreserved allocation. Stop on
-   insufficient quota, restricted features or unexpected charges.
-3. Set these **public** branch variables from the verified stack outputs.
+1. Run the local preparation above. Use AWS CLI CloudFormation package on
+   .aws-sam/build/template.yaml with the private artifact bucket and a commit
+   prefix, then deploy the packaged template to exitora-p8 with CAPABILITY_IAM,
+   CAPABILITY_AUTO_EXPAND and the existing exact HTTPS WebOrigin without a trailing slash.
+2. From stack outputs map ApiUrl, PoolId, ClientId and LoginUrl respectively to
+   VITE_API_URL, VITE_COGNITO_POOL_ID, VITE_COGNITO_CLIENT_ID and VITE_COGNITO_DOMAIN.
+   These are public build values. Never add a client secret.
+3. Run npm --prefix frontend run typecheck and npm --prefix frontend run build.
+   Zip the contents of frontend/dist with index.html at the archive root. Use
+   Amplify manual deploy on main, preserving [security headers](../customHttp.yml).
+   Never log upload links. Check the job succeeded and verify the production origin.
+4. Judges use the public URL without registration. Test all screens in incognito.
+   Check anonymous seller reads and imports return 401, allowed-origin OPTIONS
+   succeeds, and public imports and report writes cannot run.
+5. For private access only, in Cognito select the Mumbai pool matching PoolId,
+   Users → Create user, choose email invitation and a generated temporary password.
+   Use one approved address per seller. Never share logins or grant IAM rights.
+   Choose Seller sign in and change the password on first use. The app uses
+   code flow with PKCE, in-memory access tokens and a 15-minute access lifetime.
+6. Verify two separate users cannot see each other's data. Check repeated imports,
+   report deduplication and daily worker logs. A manual scheduled-event test
+   alone does not verify natural EventBridge delivery.
 
-| Amplify variable | Stack output |
-| --- | --- |
-| VITE_API_URL | ApiUrl |
-| VITE_COGNITO_POOL_ID | PoolId |
-| VITE_COGNITO_CLIENT_ID | ClientId |
-| VITE_COGNITO_DOMAIN | LoginUrl |
+## Live verification
 
-4. Build main with [amplify.yml](../amplify.yml) and confirm the deployed
-   [headers](../customHttp.yml). Check that /health succeeds, unauthenticated
-   business requests fail and the allowed origin passes preflight. Confirm the
-   Cognito callback and logout URLs exactly match the origin with a trailing slash.
-   The public client uses [code flow with PKCE](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
-   and a 15-minute access token. No client secret belongs in the browser.
-5. After separate authorization to send invitations, create one new Cognito user
-   per judge with a verified recipient address. Use Cognito's direct invitation
-   and first-login password change. Grant no IAM, AWS console or administrative
-   rights. Never share a seller login. Each new subject starts with an isolated,
-   empty dataset namespace. In Data Management choose **Load synthetic demo**
-   then **Open dashboard**. Use synthetic data only. Disable users and revoke
-   sessions after judging. Allow issued access tokens to expire.
-6. With two distinct users, import a synthetic bundle twice as A (201, then
-   200), refresh monitoring twice and confirm one report. Verify six encrypted
-   source objects and a committed dataset that survives a cold start. B must
-   see an empty list and 404 for A's dashboard and monitor. Import as B with
-   the same ID and verify independent histories. Confirm EventBridge's daily
-   invocation via the worker's aggregate completion log, check the next run
-   for duplicates, and inspect the seven-day log groups for errors without
-   printing sensitive content.
+A fresh Chrome context loaded all eight screens at 320, 375, 768, 1024
+and 1440 pixels without browser warnings or errors. Its 33 API requests
+used only health and demo endpoints without authorization headers.
+All seven reference decisions matched the API. The 50-product synthetic
+portfolio returned $5,646.14 in modeled base recommended net recovery.
+The read-only baseline contained 48 alerts.
+
+The signed-in check used two temporary Cognito users. It verified valid and
+invalid CSV handling, repeated imports, persistence, duplicate suppression,
+logout and cross-seller denial. The temporary identities were removed.
+A manual Lambda invocation with the configured rule ARN completed one
+synthetic snapshot. Verify the first natural daily invocation separately.
 
 ## Cleanup after separate deletion approval
 
 Recheck the account and region before any cleanup. Disable the daily rule and stop Amplify builds first. Remove the verified
 EXITORA Amplify app in the console after confirming its branch and app ID.
-Disconnect repository access if dedicated to this demo. Preserve unrelated apps.
+Preserve unrelated apps. Record the dedicated artifact bucket before deleting the stack.
 
 ```powershell
 $rule = aws cloudformation describe-stack-resource --stack-name exitora-p8 --logical-resource-id Monitor @awsArgs --query StackResourceDetail.PhysicalResourceId --output text
@@ -174,8 +135,10 @@ aws s3 ls "s3://$bucket/" @awsArgs
 if ($LASTEXITCODE -or (Read-Host "Type $bucket to empty it") -cne $bucket) { throw 'Stopped' }
 aws s3 rm "s3://$bucket/" --recursive @awsArgs
 if ($LASTEXITCODE) { throw 'Bucket cleanup failed' }
-sam delete --stack-name exitora-p8 @awsArgs
+aws cloudformation delete-stack --stack-name exitora-p8 @awsArgs
+aws cloudformation wait stack-delete-complete --stack-name exitora-p8 @awsArgs
 ```
 
-Review prompts and verify DELETE_COMPLETE in CloudFormation. Check for leftover
-artifact objects and costs. Never delete a shared SAM bucket or another stack's files.
+Verify DELETE_COMPLETE. Empty and delete only the confirmed dedicated artifact
+bucket, including incomplete multipart uploads. Check remaining log groups and
+Billing. Retain the account-wide budget unless its owner approves removal. Never delete a shared SAM bucket or another stack's files.

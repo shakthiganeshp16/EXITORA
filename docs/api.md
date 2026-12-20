@@ -199,7 +199,7 @@ apply uniformly. Excluded SKUs do not enter totals. No changes are persisted.
 Under /api/v1/datasets/{dataset_id}, GET /dashboard or /products/{sku}/dashboard
 after the six-file import. GET accepts the optimization query parameters. POST to
 either path with the simulation JSON above to compare a hypothetical decision
-against the original profile over the same horizon. AWS mode requires authenticated gateway claims.
+against the original profile over the same horizon. Private AWS routes require authenticated gateway claims.
 
 Both views return metadata (including synthetic and reference_date), estimate_label,
 inventory, forecast, optimization and simulation (null for GET). Portfolio totals
@@ -259,3 +259,14 @@ worker enumerates hashed seller subscriptions recorded at import, then reads
 only committed datasets. Failed runs can retry without duplicate alerts.
 The single worker has a five-minute budget. Verify completion time before
 increasing the number of datasets.
+
+## Anonymous demonstration
+
+In configured AWS mode, GET /demo/datasets lists exactly one generated dataset.
+Use its ID for summary, inventory, dashboard, monitor and product forecast,
+optimization and curve reads under this prefix. GET /demo/datasets/demo/preview
+serves the landing chart. The only public POST is
+`/demo/datasets/{dataset_id}/products/{sku}/simulate`. It returns a calculation
+without saving inputs. The baseline monitor report is calculated in process
+and can receive a new computation timestamp after a cold start. No seller
+resolver, private registry or storage adapter runs for demo requests.

@@ -25,13 +25,15 @@ The eight Stitch HTML references stay in the ignored design-reference folder.
 ## Data and interpretation
 
 The [client](../frontend/src/api.ts) reads VITE_API_URL and uses bounded,
-cancelable requests. Health is public. Hosted mode uses a Cognito
+cancelable requests. Health is public. The hosted demo starts anonymously. The seller workspace uses a Cognito
 access-token provider over HTTPS. Session tokens stay in memory. Reloading
-requires sign-in. Only temporary PKCE request state uses session storage. Never store tokens in
+returns to the demo. Sign in again for private data. Only temporary PKCE request state uses session storage. Never store tokens in
 Vite variables, URLs or browser storage. The API's verified seller scope remains
 authoritative. A 401 or 403 is an access error, with no anonymous fallback.
 
-All business requests use /api/v1/datasets. GET /demo/preview computes a fixed
+Public requests use /demo/datasets and cache synthetic reads in the current page.
+CSV controls and risk refresh require seller sign-in in the hosted app.
+Local and private requests use /api/v1/datasets. GET /demo/preview computes a fixed
 synthetic example without publishing data. GET /demo/files exports the same
 generator used by scripts/generate_demo.py. Both it and user-selected files
 feed POST /import through the [normal validator](api.md).

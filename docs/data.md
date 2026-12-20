@@ -91,7 +91,7 @@ requested and progress through received to resolved. Exact retries are no-ops.
 The local adapter revalidates the entire candidate before replacement. It is
 single-process test storage without concurrent write guarantees.
 
-Proposed DynamoDB single table, not deployed. Derive seller identity from trusted
+Original logical proposal. The [deployed adapter](../backend/app/repositories/dynamo.py) uses hashed seller partitions, immutable chunks and conditional manifests instead of the per-row keys below. Derive seller identity from trusted
 authentication, authorize dataset membership and encode every variable key segment
 with delimiter-safe base64url except fixed ISO dates. Let D stand for
 `SELLER#<seller>#DATASET#<dataset>` and S for `D#SKU#<sku>` with D expanded.
