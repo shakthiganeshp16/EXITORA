@@ -94,7 +94,7 @@ export default function Data({ meta, onImport }: { meta?: Meta; onImport: (m: Me
   }
   return (
     <>
-      {result && (
+      {result && result.metadata.dataset_id === meta?.dataset_id && (
         <div className="panel insight between" role="status">
           <div>
             <strong>

@@ -1,16 +1,16 @@
-import Optimizer from './Optimizer'
-import Simulator from './Simulator'
+const Optimizer = lazy(() => import('./Optimizer'))
+const Simulator = lazy(() => import('./Simulator'))
 import Inventory from './Inventory'
-import Returns from './Returns'
+const Returns = lazy(() => import('./Returns'))
 import Monitoring from './Monitoring'
-import { useState, useEffect, Component, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useEffect, Component, type ReactNode } from 'react'
 import { api, useLoad, invalid, productPath } from './api'
 import { Shell, pages, type Page } from './Shell'
 import { Action, Empty, Pending, href, type Context } from './ui'
 import type { Meta } from './types'
 import Landing from './Landing'
 import Data from './Data'
-import Overview from './Overview'
+const Overview = lazy(() => import('./Overview'))
 
 class Boundary extends Component<{ children: ReactNode }> {
   state = { failed: false }
@@ -68,11 +68,19 @@ function Insights({ page, meta, sku }: { page: Page; meta: Meta; sku: string }) 
           </small>
         </div>
       )}
-      <View
-        key={page + (['inventory', 'overview', 'monitoring'].includes(page) ? id : path)}
-        page={page}
-        ctx={{ meta, items, item, path }}
-      />
+      <Suspense
+        fallback={
+          <div className="skeleton" role="status">
+            Loading analysis…
+          </div>
+        }
+      >
+        <View
+          key={page + (['inventory', 'overview', 'monitoring'].includes(page) ? id : path)}
+          page={page}
+          ctx={{ meta, items, item, path }}
+        />
+      </Suspense>
     </>
   )
 }
@@ -121,7 +129,13 @@ export default function App() {
   const page = Object.hasOwn(pages, key) ? (key as Page) : null
   useEffect(() => {
     document.title = 'EXITORA | ' + (page ? pages[page][0] : 'Seasonal inventory exit intelligence')
-    if (page || key === 'home') window.scrollTo(0, 0)
+    if (
+      page === 'inventory' &&
+      new URLSearchParams(query).has('sku') &&
+      document.getElementById('detail')
+    )
+      document.getElementById('detail')?.focus()
+    else if (page || key === 'home') window.scrollTo(0, 0)
     else document.getElementById(key)?.scrollIntoView()
   }, [hash])
   return (

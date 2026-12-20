@@ -9,7 +9,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   ReferenceLine,
-  Legend,
 } from 'recharts'
 import { useId } from 'react'
 import { date, fmt, cash, Notice } from './ui'

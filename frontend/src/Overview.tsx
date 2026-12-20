@@ -111,8 +111,8 @@ export default function Overview({ meta, items }: Context) {
           </Table>
           <small>
             Ordered by base net gain over immediate closure.{' '}
-            {Object.keys(o.listings.filter((l) => !l.recommended_date)).length} excluded. Exposure is not
-            realized loss.
+            {o.listings.filter((l) => !l.recommended_date).length} excluded. Exposure is not realized
+            loss.
           </small>
         </Panel>
         <Panel title="Inventory risk distribution">

@@ -118,10 +118,10 @@ export default function Optimizer({ path, item, meta }: Context) {
           <Panel title="Recovery assumptions">
             <Stats
               rows={[
-                ['Resale / arrival', cash(d.resale_per_unit, c)],
+                ['Resale / arrival', cash(d.resale_per_unit, c, 6)],
                 ['Condition mix', d.resale_source || '—'],
-                ['Liquidation / unit', cash(item.costs?.liquidation, c)],
-                ['Storage / unit / ' + item.costs?.storage_period, cash(item.costs?.storage, c)],
+                ['Liquidation / unit', cash(item.costs?.liquidation, c, 6)],
+                ['Storage / unit / ' + item.costs?.storage_period, cash(item.costs?.storage, c, 6)],
               ]}
             />
             <small>{d.policy.join(' ')}</small>

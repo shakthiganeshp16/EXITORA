@@ -10,7 +10,8 @@ import {
 } from 'lucide-react'
 import { api, useLoad } from './api'
 import { Action, Button, cash, date, Logo, Panel } from './ui'
-import { Recovery } from './Charts'
+import { lazy, Suspense } from 'react'
+const Recovery = lazy(() => import('./Charts').then((m) => ({ default: m.Recovery })))
 import './landing.css'
 
 function Preview() {
@@ -38,7 +39,9 @@ function Preview() {
             ))}
           </div>
           <Panel title={'Recovery by exit date · ' + d.currency}>
-            <Recovery curve={data.curve} mark={d.recommended_date} currency={d.currency} />
+            <Suspense fallback={<div className="skeleton" />}>
+              <Recovery curve={data.curve} mark={d.recommended_date} currency={d.currency} />
+            </Suspense>
           </Panel>
         </>
       ) : (

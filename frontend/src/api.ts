@@ -155,5 +155,9 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
     )
     return () => task.abort()
   }, [version])
-  return { ...(result?.key === version ? result : {}), retry: () => set((n) => n + 1) }
+  return {
+    data: result?.key === version ? result.data : undefined,
+    error: result?.key === version ? result.error : undefined,
+    retry: () => set((n) => n + 1),
+  }
 }

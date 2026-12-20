@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, fireEvent } from '@testing-library/react'
 import { validate } from './Data'
 import Inventory from './Inventory'
-import { risk, type Context } from './ui'
+import { cash, risk, type Context } from './ui'
 import { api } from './api'
 import App from './App'
 afterEach(() => {
@@ -40,4 +40,8 @@ it('renders loading, authorization failure and empty recovery', async () => {
   await screen.findByText('Access denied')
   fireEvent.click(screen.getByText('Retry'))
   await screen.findByText('Start with a dataset')
+})
+it('retains fractional unit rates while rounding totals for display', () => {
+  expect(cash('0.025', 'USD', 6)).toBe('$0.025')
+  expect(cash('1018.139663', 'USD')).toBe('$1,018.14')
 })

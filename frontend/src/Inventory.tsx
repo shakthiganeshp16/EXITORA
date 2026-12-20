@@ -38,8 +38,7 @@ export default function Inventory({ items, item, meta }: Context) {
   )
   const id = meta.dataset_id,
     { product: p, metrics: m, costs: c } = item
-  const money = (n?: string | null) => cash(n, pCurrency)
-  const pCurrency = m.currency
+  const money = (n?: string | null) => cash(n, m.currency, 6)
   return (
     <>
       <Panel
@@ -122,43 +121,45 @@ export default function Inventory({ items, item, meta }: Context) {
           unavailable data.
         </small>
       </Panel>
-      <Panel title={p.name + ' · ' + p.sku} aside={<Risk item={item} />}>
-        <p>
-          {words(p.category)} · {p.season} · {p.listing_status} · Planned end {date(p.proposed_end)}
-        </p>
-        <div className="columns">
-          <div>
-            <h3>Inventory breakdown</h3>
-            <Stats
-              rows={[
-                ['Sellable', fmt(m.sellable)],
-                ['Unsellable', fmt(m.unsellable)],
-                ['Reserved', fmt(m.reserved)],
-                ['Stranded', fmt(m.stranded)],
-                ['Pending returns', fmt(m.awaiting_receipt)],
-              ]}
-            />
+      <div id="detail" tabIndex={-1}>
+        <Panel title={p.name + ' · ' + p.sku} aside={<Risk item={item} />}>
+          <p>
+            {words(p.category)} · {p.season} · {p.listing_status} · Planned end {date(p.proposed_end)}
+          </p>
+          <div className="columns">
+            <div>
+              <h3>Inventory breakdown</h3>
+              <Stats
+                rows={[
+                  ['Sellable', fmt(m.sellable)],
+                  ['Unsellable', fmt(m.unsellable)],
+                  ['Reserved', fmt(m.reserved)],
+                  ['Stranded', fmt(m.stranded)],
+                  ['Pending returns', fmt(m.awaiting_receipt)],
+                ]}
+              />
+            </div>
+            <div>
+              <h3>Financial breakdown · {m.currency}</h3>
+              <Stats
+                rows={[
+                  ['Acquisition / unit', money(p.acquisition_cost)],
+                  ['Storage / unit / ' + (c?.storage_period || 'period'), money(c?.storage)],
+                  ['Processing / unit', money(c?.processing)],
+                  ['Liquidation / unit', money(c?.liquidation)],
+                  ['Stranded acquisition value', cash(m.stranded_acquisition_value, m.currency)],
+                ]}
+              />
+            </div>
           </div>
-          <div>
-            <h3>Financial breakdown · {m.currency}</h3>
-            <Stats
-              rows={[
-                ['Acquisition / unit', money(p.acquisition_cost)],
-                ['Storage / unit / ' + (c?.storage_period || 'period'), money(c?.storage)],
-                ['Processing / unit', money(c?.processing)],
-                ['Liquidation / unit', money(c?.liquidation)],
-                ['Stranded acquisition value', money(m.stranded_acquisition_value)],
-              ]}
-            />
+          <div className="row">
+            <Action to={href('optimizer', id, p.sku)}>Optimize exit</Action>
+            <Action to={href('returns', id, p.sku)} outline>
+              Return forecast
+            </Action>
           </div>
-        </div>
-        <div className="row">
-          <Action to={href('optimizer', id, p.sku)}>Optimize exit</Action>
-          <Action to={href('returns', id, p.sku)} outline>
-            Return forecast
-          </Action>
-        </div>
-      </Panel>
+        </Panel>
+      </div>
     </>
   )
 }

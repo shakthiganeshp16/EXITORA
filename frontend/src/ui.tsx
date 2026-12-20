@@ -6,10 +6,12 @@ import { levels, type Level, type Meta, type Item } from './types'
 export { Button }
 export const fmt = (value?: string | number | null) =>
   value == null ? '—' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 })
-export const cash = (value: string | null | undefined, currency: string) =>
+export const cash = (value: string | null | undefined, currency: string, maximumFractionDigits = 2) =>
   value == null
     ? '—'
-    : new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(Number(value))
+    : new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits }).format(
+        Number(value),
+      )
 export const date = (value?: string | null, short = false) =>
   value
     ? new Date(value + 'T00:00:00Z').toLocaleDateString('en-US', {
