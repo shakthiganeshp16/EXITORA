@@ -122,8 +122,10 @@ BODY = {"requestBody": {"required": True, "content": {"application/json": {"sche
 }}}}}
 
 
-def dataset_router(resolve: Callable[[Request], DatasetStore], scheduled: bool = False) -> APIRouter:
+def dataset_router(resolve: Callable[[Request], DatasetStore] | None, scheduled: bool = False) -> APIRouter:
     def bind(request: Request) -> None:
+        if resolve is None:
+            raise RuntimeError("Private storage unavailable")
         request.state.datasets = resolve(request)
 
     router = APIRouter(prefix="/api/v1/datasets", tags=["inventory"], dependencies=[Depends(bind)],
@@ -131,6 +133,10 @@ def dataset_router(resolve: Callable[[Request], DatasetStore], scheduled: bool =
                                   for status in (400, 404, 409, 413, 415, 422, 503)})
 
     def lookup(request: Request, dataset_id: str) -> InventoryRepository:
+        if resolve is None:
+            if dataset_id != synthetic_demo().metadata.dataset_id:
+                raise HTTPException(404, {"message": "unknown dataset"})
+            return MemoryInventory(synthetic_demo())
         try:
             return request.state.datasets.get(dataset_id)
         except KeyError:
@@ -290,4 +296,38 @@ def dataset_router(resolve: Callable[[Request], DatasetStore], scheduled: bool =
     def sku_dashboard_simulation(sku: str, simulation: Annotated[Simulator, Depends(simulator)]) -> ProductDashboard:
         return dashboard_product(simulation, sku)
 
-    return router
+    if resolve is not None:
+        return router
+
+    # Explicit allowlist. No seller resolver, archive, import or refresh route.
+    public = APIRouter(prefix="/demo/datasets", tags=["synthetic demo"])
+
+    @public.get("")
+    def sample() -> list[DatasetMetadata]:
+        return [synthetic_demo().metadata]
+
+    @lru_cache(maxsize=1)
+    def baseline() -> History:
+        return refresh(Registry(), MemoryInventory(synthetic_demo()), False)
+
+    @public.get("/{dataset_id}/monitor")
+    def demo_history(repo: Repo) -> History:
+        return baseline()
+
+    @lru_cache(maxsize=1)
+    def portfolio_sample() -> PortfolioDashboard:
+        return dashboard(Optimizer(MemoryInventory(synthetic_demo())))
+
+    @public.get("/{dataset_id}/dashboard")
+    def demo_dashboard(repo: Repo) -> PortfolioDashboard:
+        return portfolio_sample()
+
+    public.get("/demo/preview")(preview)
+    public.get("/{dataset_id}/summary")(summary)
+    public.get("/{dataset_id}/inventory")(inventory)
+    product = "/{dataset_id}/products/{sku}"
+    public.get(product + "/forecast")(product_forecast)
+    public.get(product + "/optimization")(product_exit)
+    public.get(product + "/curve")(curve)
+    public.post(product + "/simulate")(simulate_product)
+    return public

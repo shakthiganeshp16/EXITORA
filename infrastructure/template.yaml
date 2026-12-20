@@ -174,7 +174,29 @@ Resources:
           Properties:
             ApiId: !Ref Api
             Path: /api/v1/{proxy+}
-            Method: ANY
+            Method: GET
+            PayloadFormatVersion: '2.0'
+        BusinessPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /api/v1/{proxy+}
+            Method: POST
+            PayloadFormatVersion: '2.0'
+        PublicDemo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /demo/{proxy+}
+            Method: GET
+            Auth: {Authorizer: NONE}
+        PublicSimulation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /demo/{proxy+}
+            Method: POST
+            Auth: {Authorizer: NONE}
             PayloadFormatVersion: '2.0'
   MonitorLogs:
     Type: AWS::Logs::LogGroup

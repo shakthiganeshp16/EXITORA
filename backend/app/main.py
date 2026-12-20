@@ -22,6 +22,7 @@ def create_app(settings: Settings, store: DatasetStore | None = None, *,
     )
     api.include_router(router)
     if settings.storage_backend == "aws":
+        api.include_router(dataset_router(None))
         if store is not None:
             raise ValueError("AWS mode requires seller-scoped storage")
         api.include_router(dataset_router(resolver(settings, factory), scheduled=settings.monitor_daily))
