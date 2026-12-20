@@ -31,3 +31,4 @@ samconfig.toml
 .DS_Store
 datasets/*
 !datasets/.gitkeep
+infrastructure/.stage/
