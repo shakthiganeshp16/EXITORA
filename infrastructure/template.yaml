@@ -148,7 +148,6 @@ Resources:
       Handler: app.main.handler
       MemorySize: 1024
       Timeout: 28
-      ReservedConcurrentExecutions: 3
       Role: !GetAtt ExecutionRole.Arn
       LoggingConfig:
         LogGroup: !Ref FunctionLogs
@@ -215,7 +214,6 @@ Resources:
       Handler: app.scheduled.handler
       MemorySize: 1024
       Timeout: 300
-      ReservedConcurrentExecutions: 1
       Role: !GetAtt MonitorRole.Arn
       LoggingConfig:
         LogGroup: !Ref MonitorLogs
