@@ -12,6 +12,7 @@ from app.models.inventory import (
     Product, Record, ReturnRecord, SalesCohort,
 )
 
+MAX_BYTES = 2 * 1024 * 1024
 TABLES = {
     "metadata": DatasetMetadata, "products": Product, "cohorts": SalesCohort,
     "returns": ReturnRecord, "snapshots": InventorySnapshot, "costs": CostProfile,

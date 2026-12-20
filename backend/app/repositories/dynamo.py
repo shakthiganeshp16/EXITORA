@@ -5,6 +5,7 @@ from hashlib import sha256
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
+from app.repositories.sources import SourceArchive
 from app.models.inventory import Dataset, DatasetMetadata
 from app.repositories.inventory import MemoryInventory
 from app.repositories.registry import COLLECTIONS, Conflict, Entry, StorageUnavailable, fingerprint
@@ -23,7 +24,8 @@ def conditional(exc: ClientError) -> bool:
 class DynamoStore:
     """Use one Boto3 Table per request. No scan or shared seller state."""
 
-    def __init__(self, table, seller: str):
+    def __init__(self, table, seller: str, archive: SourceArchive | None = None):
+        self.archive = archive
         if not seller.strip():
             raise ValueError("seller required")
         self.table = table
@@ -99,7 +101,7 @@ class DynamoStore:
                 if not old or bytes(old["payload"]) != part:
                     raise StorageUnavailable() from exc
 
-    def publish(self, dataset: Dataset) -> tuple[Entry, bool]:
+    def publish(self, dataset: Dataset, *, sources: dict[str, str] | None = None) -> tuple[Entry, bool]:
         identifier = dataset.metadata.dataset_id
         digest = fingerprint(dataset)
         counts = {k: len(getattr(dataset, k)) for k in COLLECTIONS}
@@ -115,6 +117,10 @@ class DynamoStore:
         manifest = {**self._key(identifier), "digest": digest, "revision": revision,
                     "metadata": dataset.metadata.model_dump_json(), "counts": counts}
         try:
+            if self.archive is not None:
+                if sources is None:
+                    raise StorageUnavailable()
+                manifest["source_prefix"] = self.archive.stage(self.scope, identifier, sources)
             self._stage(self._partition(identifier, revision), raw)
             try:
                 self.table.put_item(Item=manifest, ConditionExpression="attribute_not_exists(pk)")

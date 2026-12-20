@@ -20,9 +20,7 @@ from app.services.exit_costs import Charges
 from app.services.optimization import Decision, Optimizer, Portfolio
 from app.services.analytics import Metrics, describe
 from app.services.simulation import PortfolioSimulation, Simulation, SimulationInput, Simulator
-from app.services.ingestion import FILES, ImportIssue, parse
-
-MAX_BYTES = 2 * 1024 * 1024
+from app.services.ingestion import FILES, MAX_BYTES, ImportIssue, parse
 
 
 class Upload(RootModel[dict[str, str]]):
@@ -115,7 +113,7 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
     async def import_dataset(response: Response, upload: Annotated[Upload, Depends(read_upload)]) -> ImportResult:
         try:
             dataset = await run_in_threadpool(parse, upload.root)
-            entry, created = await run_in_threadpool(registry.publish, dataset)
+            entry, created = await run_in_threadpool(registry.publish, dataset, sources=upload.root)
         except ImportIssue as exc:
             raise HTTPException(422, exc.detail) from None
         except Conflict as exc:

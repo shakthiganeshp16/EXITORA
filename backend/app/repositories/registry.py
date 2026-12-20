@@ -41,7 +41,7 @@ class DatasetStore(Protocol):
     def metadata(self) -> list[DatasetMetadata]: ...
     def entries(self) -> list[Entry]: ...
     def get(self, dataset_id: str) -> InventoryRepository: ...
-    def publish(self, dataset: Dataset) -> tuple[Entry, bool]: ...
+    def publish(self, dataset: Dataset, *, sources: dict[str, str] | None = None) -> tuple[Entry, bool]: ...
 
 
 class DatasetArchive(Protocol):
@@ -68,7 +68,7 @@ class Registry:
     def get(self, dataset_id: str) -> InventoryRepository:
         return self._entries[dataset_id].repository
 
-    def publish(self, dataset: Dataset) -> tuple[Entry, bool]:
+    def publish(self, dataset: Dataset, *, sources: dict[str, str] | None = None) -> tuple[Entry, bool]:
         identifier = dataset.metadata.dataset_id
         candidate = Entry(MemoryInventory(dataset), fingerprint(dataset),
                           {name: len(getattr(dataset, name)) for name in COLLECTIONS})
