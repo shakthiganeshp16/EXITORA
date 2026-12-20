@@ -32,3 +32,4 @@ samconfig.toml
 datasets/*
 !datasets/.gitkeep
 infrastructure/.stage/
+design-reference/
