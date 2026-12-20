@@ -14,7 +14,7 @@ cases. Reimporting an identical bundle is safe.
 | #returns | Compare additional requests with expected physical receipts by scenario. |
 | #optimizer | Inspect the base net recovery curve and compare exit strategies. |
 | #simulator | Set an exit date and overrides, run all three scenarios and reset. |
-| #monitoring | Inspect snapshot signals and follow affected products. |
+| #monitoring | Refresh risk, inspect saved alerts and open affected products. |
 | #data | Select or drop all six files. Expand filenames for exact headers. |
 
 Hash parameters carry the dataset and SKU through browser history. Use
@@ -25,8 +25,9 @@ The eight Stitch HTML references stay in the ignored design-reference folder.
 ## Data and interpretation
 
 The [client](../frontend/src/api.ts) reads VITE_API_URL and uses bounded,
-cancelable requests. Health is public. For deployed mode, P11 must supply a
-Cognito access-token provider to createClient over HTTPS. Never store tokens in
+cancelable requests. Health is public. Hosted mode uses a Cognito
+access-token provider over HTTPS. Session tokens stay in memory. Reloading
+requires sign-in. Only temporary PKCE request state uses session storage. Never store tokens in
 Vite variables, URLs or browser storage. The API's verified seller scope remains
 authoritative. A 401 or 403 is an access error, with no anonymous fallback.
 
@@ -41,8 +42,8 @@ forecast, optimization and simulation calls use the original engine endpoints.
 
 Signal counts use the first applicable category per SKU, in order of stranded
 units, pending requests, data limitations, then no open signal. These are
-snapshot categories. P10 still needs scheduled recalculation, change detection
-and alert history. Monetary totals are rounded for display. Unit rates retain up
+snapshot categories. The [risk monitor](api.md#risk-monitor) also identifies
+expected arrivals without pending requests and records changes. Monetary totals are rounded for display. Unit rates retain up
 to six decimals. A dash denotes unavailable values. Net gain compares strategies,
 and exposure represents acquisition value at risk. Neither measures actual loss.
 
@@ -58,7 +59,7 @@ node scripts/verify_web.mjs
 ```
 
 The script imports synthetic data, tests malformed CSV input, verifies decisions
-and simulated outputs against real HTTP responses, and checks all eight routes
+and simulated outputs against real HTTP responses, checks repeated monitoring, and checks all eight routes
 at five widths. It simulates access denial and connection failure locally.
 Desktop and mobile captures go to .tmp/screens. The browser check is separate
 from the Pytest, Vitest, type and build checks in GitHub Actions.

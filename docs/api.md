@@ -229,3 +229,33 @@ Conflicting imports return 409 and storage failures return 503. Consistent
 paginated queries load one dataset for analysis. Normalized records outlive
 source files. Abandoned chunks remain invisible but consume storage until
 reconciled or the table is deleted. Never expire a committed revision.
+
+## Risk monitor
+
+GET /api/v1/datasets/{dataset_id}/monitor reads saved reports in the current
+seller's namespace. POST to the same path recalculates and returns history.
+The web client sends an empty JSON object. No seller or financial override is
+accepted from the body. A first check flags stranded, pending and review
+conditions. The daily EventBridge worker uses the same refresh service.
+
+The baseline is the closest strictly earlier import for that seller with the
+same synthetic flag and seed and at least one matching SKU, currency, season
+and ASIN. Dataset ID breaks date ties in descending order. Only matching
+products are compared. New observations require a new dataset ID and later
+reference date. Neither today's date nor simulated inputs advance evidence.
+
+Each report includes current signals and at most one alert per affected SKU.
+Changes cover pending and stranded units, base physical arrivals, holding cost
+at the recommended date, storage rate and period, risk, decision status and
+exit date. Arrivals and holding are compared at two decimal places. Missing
+values remain null. The monitor reuses the optimizer's own base forecast.
+
+The deduplication digest excludes the check timestamp. Only distinct reports
+are published per dataset. The stored timestamp denotes first publication of
+that result. Select an older dataset to inspect its history. In memory this
+history lasts until restart. DynamoDB stages report chunks and publishes a
+conditional pointer after staging. Incomplete chunks are invisible. The daily
+worker enumerates hashed seller subscriptions recorded at import, then reads
+only committed datasets. Failed runs can retry without duplicate alerts.
+The single worker has a five-minute budget. Verify completion time before
+increasing the number of datasets.

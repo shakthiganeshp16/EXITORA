@@ -3,12 +3,12 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P9 Web workspace · local implementation
+AWS Winter Hacks 2026 · P12 local verification · AWS deployment pending
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
-Keeping it open too long can increase holding and operating costs. EXITORA will
-estimate outstanding returns from sales cohorts and historical return patterns,
-compare expected costs across closure dates and recommend when to close.
+Keeping it open too long can increase holding and operating costs. EXITORA
+estimates outstanding returns from sales cohorts and historical return patterns,
+compares expected costs across closure dates and recommends when to close.
 
 ## What's running
 
@@ -21,7 +21,27 @@ The [local inventory API](docs/api.md) validates six CSVs atomically and returns
 observed inventory, return and cost metrics. Keep it on loopback with synthetic
 data. Local memory mode is anonymous and ephemeral. The [AWS deployment guide](docs/aws.md)
 covers authenticated persistent mode. Live verification is pending.
-The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. The [What-if Simulator](docs/api.md#what-if-simulator) compares hypothetical exits without changing imported data. The [integrated dashboards](docs/api.md#integrated-dashboards) combine these stages in one response. The Monitoring Center shows snapshot signals. Automation remains planned.
+The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. The [What-if Simulator](docs/api.md#what-if-simulator) compares hypothetical exits without changing imported data. The [integrated dashboards](docs/api.md#integrated-dashboards) combine these stages in one response. The [Monitoring Center](docs/api.md#risk-monitor) refreshes the forecast and exit decision, compares compatible snapshots and records deduplicated alerts.
+
+## Try the synthetic demo
+
+**Public URL pending.** AWS account activation, credits, service eligibility, permissions,
+spending notifications and deployment approval are outstanding. The links below
+run on your machine after setup.
+
+1. Open [Data Management](http://127.0.0.1:5173/#data) and choose **Load synthetic demo**.
+2. Select **Open dashboard**, then **Review exit** to inspect the highest modeled gain.
+3. Choose **Test assumptions** to compare a custom date. Reset leaves the baseline intact.
+4. Open [Monitoring Center](http://127.0.0.1:5173/#monitoring) and **Refresh risk**.
+   Repeating an identical check preserves the same report.
+
+All 50 demo SKUs are fictional. No Amazon account is connected. These are
+conditional estimates, not realized savings. The desktop screenshots below
+show the synthetic data in local Chrome.
+
+![Portfolio Overview](docs/screens/portfolio.png)
+
+![Monitoring Center after refresh](docs/screens/monitor.png)
 
 ## Local development
 
@@ -75,7 +95,12 @@ If unavailable, verify the API address and the allowed origins, then retry.
   entry point is `app.main.handler` with backend/ as the code root.
 - Defined for Mumbai (ap-south-1) under infrastructure/ using AWS SAM and
   CloudFormation with Cognito, API Gateway HTTP API, Lambda,
-  DynamoDB, S3, EventBridge, CloudWatch and IAM.
+  DynamoDB, S3, EventBridge, CloudWatch and IAM. A separate scheduled Lambda
+  checks seller snapshots daily. The local server uses manual refresh.
+- Hosted builds use Cognito authorization code flow with PKCE. See
+  [deployment, judge access and cleanup](docs/aws.md#hosting-and-isolation-checks).
+- The [browser checks](docs/web.md#local-browser-regression) verify all eight
+  routes, financial outputs, alert history and responsive layouts.
 - See [AGENTS.md](AGENTS.md) for phase boundaries, quality rules and workflow.
 
 ## AI disclosure
