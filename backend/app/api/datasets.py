@@ -21,6 +21,7 @@ from app.services.forecast import Forecast, forecast
 from app.services.hazards import Fit
 from app.services.exit_costs import Charges
 from app.services.optimization import Decision, Optimizer, Plan, Portfolio
+from app.services.monitor import History, history, refresh
 from app.services.demo import csv_files, generate
 from app.services.analytics import Metrics, describe
 from app.services.simulation import PortfolioSimulation, Simulation, SimulationInput, Simulator
@@ -121,7 +122,7 @@ BODY = {"requestBody": {"required": True, "content": {"application/json": {"sche
 }}}}}
 
 
-def dataset_router(resolve: Callable[[Request], DatasetStore]) -> APIRouter:
+def dataset_router(resolve: Callable[[Request], DatasetStore], scheduled: bool = False) -> APIRouter:
     def bind(request: Request) -> None:
         request.state.datasets = resolve(request)
 
@@ -173,6 +174,16 @@ def dataset_router(resolve: Callable[[Request], DatasetStore]) -> APIRouter:
     def inventory(repo: Repo) -> list[InventoryRow]:
         return [InventoryRow(product=p, metrics=describe(repo, p.sku), costs=repo.cost(p.sku))
                 for p in repo.products()]
+
+    @router.get("/{dataset_id}/monitor")
+    def monitor(request: Request, repo: Repo) -> History:
+        return history(request.state.datasets, repo.metadata.dataset_id, scheduled)
+
+    @router.post("/{dataset_id}/monitor")
+    def recalculate(request: Request, repo: Repo) -> History:
+        if repo.metadata.reference_date == date.max:
+            raise HTTPException(422, {"message": "No forecast dates available"})
+        return refresh(request.state.datasets, repo, scheduled)
 
     @router.get("/{dataset_id}/summary")
     def summary(repo: Repo) -> Summary:

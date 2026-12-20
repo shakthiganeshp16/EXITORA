@@ -38,6 +38,8 @@ class Entry:
 
 class DatasetStore(Protocol):
     """Bound to one trusted seller scope by the application."""
+    def reports(self, dataset_id: str) -> list[bytes]: ...
+    def save_report(self, dataset_id: str, digest: str, payload: bytes) -> None: ...
     def metadata(self) -> list[DatasetMetadata]: ...
     def entries(self) -> list[Entry]: ...
     def get(self, dataset_id: str) -> InventoryRepository: ...
@@ -58,6 +60,13 @@ class Registry:
     def __init__(self, archive: DatasetArchive | None = None) -> None:
         self.archive = archive
         self._entries: dict[str, Entry] = {}
+        self._reports: dict[str, dict[str, bytes]] = {}
+
+    def reports(self, dataset_id: str) -> list[bytes]:
+        return list(self._reports.get(dataset_id, {}).values())
+
+    def save_report(self, dataset_id: str, digest: str, payload: bytes) -> None:
+        self._reports.setdefault(dataset_id, {}).setdefault(digest, payload)
 
     def metadata(self) -> list[DatasetMetadata]:
         return [entry.repository.metadata for entry in self.entries()]

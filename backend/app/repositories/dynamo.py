@@ -1,4 +1,5 @@
 """Immutable dataset revisions. Only a conditional manifest makes a revision visible."""
+import re
 from collections.abc import Iterator
 from hashlib import sha256
 
@@ -122,6 +123,7 @@ class DynamoStore:
                     raise StorageUnavailable()
                 manifest["source_prefix"] = self.archive.stage(self.scope, identifier, sources)
             self._stage(self._partition(identifier, revision), raw)
+            self._put_once({"pk": "monitor#sellers", "sk": self.scope})
             try:
                 self.table.put_item(Item=manifest, ConditionExpression="attribute_not_exists(pk)")
                 return entry, True
@@ -136,3 +138,45 @@ class DynamoStore:
                 return entry, False
         except (ClientError, BotoCoreError) as exc:
             raise StorageUnavailable() from exc
+
+    def reports(self, dataset_id: str) -> list[bytes]:
+        pk = self.scope + "#monitor#" + token(dataset_id)
+        results = []
+        for item in self._query(pk):
+            revision = item["revision"]
+            data = b"".join(bytes(row["payload"]) for row in self._query(pk + "#" + revision))
+            if sha256(data).hexdigest() != revision:
+                raise StorageUnavailable()
+            results.append(data)
+        return results
+
+    def _put_once(self, item: dict) -> None:
+        try:
+            self.table.put_item(Item=item, ConditionExpression="attribute_not_exists(pk)")
+        except ClientError as exc:
+            if not conditional(exc):
+                raise
+
+    def save_report(self, dataset_id: str, digest: str, payload: bytes) -> None:
+        pk = self.scope + "#monitor#" + token(dataset_id)
+        key = {"pk": pk, "sk": digest}
+        try:
+            if self.table.get_item(Key=key, ConsistentRead=True).get("Item"):
+                return
+            revision = sha256(payload).hexdigest()
+            self._stage(pk + "#" + revision, payload)
+            self._put_once({**key, "revision": revision})
+        except (ClientError, BotoCoreError) as exc:
+            raise StorageUnavailable() from exc
+
+    @classmethod
+    def subscriptions(cls, table) -> Iterator["DynamoStore"]:
+        # Only the daily worker enumerates hashed seller scopes. No raw subjects.
+        reader = cls(table, "worker")
+        for record in reader._query("monitor#sellers"):
+            scope = record["sk"]
+            if not re.fullmatch(r"seller#[a-f0-9]{64}", scope):
+                raise StorageUnavailable()
+            store = cls(table, "worker")
+            store.scope = scope
+            yield store

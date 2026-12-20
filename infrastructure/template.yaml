@@ -130,12 +130,14 @@ Resources:
       Handler: app.main.handler
       MemorySize: 1024
       Timeout: 28
+      ReservedConcurrentExecutions: 3
       Role: !GetAtt ExecutionRole.Arn
       LoggingConfig:
         LogGroup: !Ref FunctionLogs
       Environment:
         Variables:
           APP_ENV: production
+          MONITOR_DAILY: 'true'
           STORAGE_BACKEND: aws
           TABLE_NAME: !Ref Inventory
           BUCKET_NAME: !Ref Sources
@@ -157,13 +159,81 @@ Resources:
             Path: /api/v1/{proxy+}
             Method: ANY
             PayloadFormatVersion: '2.0'
+  MonitorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  MonitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: MonitorSnapshots
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt MonitorLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Query]
+                Resource: !GetAtt Inventory.Arn
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt Inventory.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['seller#*#monitor#*']
+  DailyWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .stage/
+      Runtime: python3.12
+      Handler: app.scheduled.handler
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt MonitorRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref MonitorLogs
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Inventory
+          RULE_ARN: !Sub
+            - 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/exitora-${Id}'
+            - Id: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
   Monitor:
     Type: AWS::Events::Rule
     Properties:
-      Description: P10 schedule reserved without a target
+      Name: !Sub
+        - 'exitora-${Id}'
+        - Id: !Select [2, !Split ['/', !Ref 'AWS::StackId']]
+      Description: Recalculate observed seller snapshots daily
       ScheduleExpression: rate(1 day)
-      State: DISABLED
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt DailyWorker.Arn
+          Id: DailyMonitor
+          RetryPolicy:
+            MaximumEventAgeInSeconds: 3600
+            MaximumRetryAttempts: 2
+  AllowDaily:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref DailyWorker
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Monitor.Arn
 Outputs:
+  WorkerName:
+    Value: !Ref DailyWorker
+  WorkerLogGroup:
+    Value: !Ref MonitorLogs
   ApiUrl:
     Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   FunctionName:

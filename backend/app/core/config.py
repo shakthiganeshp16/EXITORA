@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     storage_backend: Literal["memory", "aws"] = "memory"
     table_name: str | None = None
+    monitor_daily: bool = False
     bucket_name: str | None = None
     jwt_issuer: str | None = None
     jwt_client: str | None = None

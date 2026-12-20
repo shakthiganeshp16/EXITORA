@@ -23,7 +23,7 @@ def create_app(settings: Settings, store: DatasetStore | None = None, *,
     if settings.storage_backend == "aws":
         if store is not None:
             raise ValueError("AWS mode requires seller-scoped storage")
-        api.include_router(dataset_router(resolver(settings, factory)))
+        api.include_router(dataset_router(resolver(settings, factory), scheduled=settings.monitor_daily))
     elif settings.app_env != "production" and not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
         registry = store if store is not None else Registry()
         api.include_router(dataset_router(lambda _: registry))
