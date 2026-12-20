@@ -2,10 +2,9 @@
 
 Run one local Uvicorn process on 127.0.0.1:8000 as described in the README.
 Use synthetic files only. Dataset IDs separate records, but anyone reaching this
-process can read all datasets. Never expose it publicly. The routes are absent
-when APP_ENV=production. Development reloads and restarts erase all imports.
-There is no cross-worker consistency, durable storage, authenticated seller
-isolation or distributed concurrency guarantee. These require later phases.
+process can read all datasets. Never expose it publicly. Restarts erase local imports.
+Production memory mode disables business routes. See [AWS deployment](aws.md)
+for authenticated storage and the gateway trust boundary.
 
 ## Import and verify
 
@@ -217,10 +216,14 @@ existing Mangum handler using API Gateway HTTP API v2 events in one process.
 
 ### P8 storage boundaries
 
-create_app accepts a seller-scoped DatasetStore for dataset lookup, listing and
-atomic publication. Registry is local and can stage normalized JSON through
-DatasetArchive before publishing. Archive writes must be idempotent by dataset ID
-and canonical digest. A future S3 adapter must scope keys to an authenticated
-seller. A DynamoDB adapter must conditionally publish the manifest after staging
-and handle orphan cleanup. Map provider failures to StorageUnavailable (503).
-No cloud adapter, authenticated scope or persistence is enabled by default.
+STORAGE_BACKEND defaults to memory. In production, aws mode requires TABLE_NAME,
+BUCKET_NAME, JWT_ISSUER, JWT_CLIENT and exact HTTPS CORS_ORIGINS. A verified
+Cognito access token's sub scopes each request. Headers cannot select a seller.
+
+The AWS adapter stages six validated CSVs in encrypted private S3 storage
+(30-day expiration) and immutable normalized chunks in DynamoDB. A conditional
+manifest makes a complete revision visible. Same-content retries are safe.
+Conflicting imports return 409 and storage failures return 503. Consistent
+paginated queries load one dataset for analysis. Normalized records outlive
+source files. Abandoned chunks remain invisible but consume storage until
+reconciled or the table is deleted. Never expire a committed revision.

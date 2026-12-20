@@ -3,7 +3,7 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P7 Backend Integration
+AWS Winter Hacks 2026 · P8 AWS infrastructure · local implementation
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
 Keeping it open too long can increase holding and operating costs. EXITORA will
@@ -18,7 +18,8 @@ generator are available. See the [data guide](docs/data.md) for setup, scenarios
 CSV columns and the proposed DynamoDB design.
 The [local inventory API](docs/api.md) validates six CSVs atomically and returns
 observed inventory, return and cost metrics. Keep it on loopback with synthetic
-data. There is no authentication, persistent storage or AWS deployment yet.
+data. Local memory mode is anonymous and ephemeral. The [AWS deployment guide](docs/aws.md)
+covers authenticated persistent mode. Live verification is pending.
 The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. The [What-if Simulator](docs/api.md#what-if-simulator) compares hypothetical exits without changing imported data. The [integrated dashboards](docs/api.md#integrated-dashboards) combine these stages in one response. Monitoring remains planned.
 
 ## Local development
@@ -70,8 +71,8 @@ If unavailable, verify the API address and the allowed origins, then retry.
 - frontend/ uses React, Vite, TypeScript, Tailwind CSS, shadcn/ui, Recharts and Vitest.
 - backend/ uses FastAPI, Pydantic, Mangum, NumPy, Boto3 and Pytest. The Lambda
   entry point is `app.main.handler` with backend/ as the code root.
-- Planned for Mumbai (ap-south-1) under infrastructure/ using AWS SAM and
-  CloudFormation: Amplify Hosting, Cognito, API Gateway HTTP API, Lambda,
+- Defined for Mumbai (ap-south-1) under infrastructure/ using AWS SAM and
+  CloudFormation with Cognito, API Gateway HTTP API, Lambda,
   DynamoDB, S3, EventBridge, CloudWatch and IAM.
 - See [AGENTS.md](AGENTS.md) for phase boundaries, quality rules and workflow.
 
