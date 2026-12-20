@@ -1,3 +1,5 @@
+import Optimizer from './Optimizer'
+import Simulator from './Simulator'
 import Inventory from './Inventory'
 import Returns from './Returns'
 import Monitoring from './Monitoring'
@@ -27,6 +29,8 @@ function View({ page, ctx }: { page: Page; ctx: Context }) {
   if (page === 'inventory') return <Inventory {...ctx} />
   if (page === 'returns') return <Returns {...ctx} />
   if (page === 'monitoring') return <Monitoring {...ctx} />
+  if (page === 'optimizer') return <Optimizer {...ctx} />
+  if (page === 'simulator') return <Simulator {...ctx} />
   return <Overview {...ctx} />
 }
 function Insights({ page, meta, sku }: { page: Page; meta: Meta; sku: string }) {
