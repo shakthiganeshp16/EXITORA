@@ -1,5 +1,6 @@
-"""Local-only inventory endpoints. Each application owns its registry."""
+"""Inventory endpoints with application-local or request-scoped storage."""
 import json
+from collections.abc import Callable
 from datetime import date
 from typing import Annotated, Literal
 
@@ -91,17 +92,21 @@ BODY = {"requestBody": {"required": True, "content": {"application/json": {"sche
 }}}}}
 
 
-def dataset_router(store: DatasetStore | None = None) -> APIRouter:
-    registry = store if store is not None else Registry()
-    router = APIRouter(prefix="/api/v1/datasets", tags=["inventory"],
+def dataset_router(resolve: Callable[[Request], DatasetStore]) -> APIRouter:
+    def bind(request: Request) -> None:
+        request.state.datasets = resolve(request)
+
+    router = APIRouter(prefix="/api/v1/datasets", tags=["inventory"], dependencies=[Depends(bind)],
                        responses={status: {"model": ErrorResponse}
                                   for status in (400, 404, 409, 413, 415, 422, 503)})
 
-    def lookup(dataset_id: str) -> InventoryRepository:
+    def lookup(request: Request, dataset_id: str) -> InventoryRepository:
         try:
-            return registry.get(dataset_id)
+            return request.state.datasets.get(dataset_id)
         except KeyError:
             raise HTTPException(404, {"message": "unknown dataset"}) from None
+
+    Repo = Annotated[InventoryRepository, Depends(lookup)]
 
     def require_product(repo: InventoryRepository, sku: str) -> Product:
         try:
@@ -110,10 +115,10 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
             raise HTTPException(404, {"message": "unknown SKU"}) from None
 
     @router.post("/import", openapi_extra=BODY, responses={201: {"model": ImportResult}})
-    async def import_dataset(response: Response, upload: Annotated[Upload, Depends(read_upload)]) -> ImportResult:
+    async def import_dataset(request: Request, response: Response, upload: Annotated[Upload, Depends(read_upload)]) -> ImportResult:
         try:
             dataset = await run_in_threadpool(parse, upload.root)
-            entry, created = await run_in_threadpool(registry.publish, dataset, sources=upload.root)
+            entry, created = await run_in_threadpool(request.state.datasets.publish, dataset, sources=upload.root)
         except ImportIssue as exc:
             raise HTTPException(422, exc.detail) from None
         except Conflict as exc:
@@ -123,21 +128,20 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
                             metadata=entry.repository.metadata, counts=entry.counts)
 
     @router.get("")
-    def datasets() -> list[DatasetMetadata]:
-        return registry.metadata()
+    def datasets(request: Request) -> list[DatasetMetadata]:
+        return request.state.datasets.metadata()
 
     @router.get("/{dataset_id}/summary")
-    def summary(dataset_id: str) -> Summary:
-        repo = lookup(dataset_id)
+    def summary(repo: Repo) -> Summary:
         return Summary(metadata=repo.metadata, metrics=describe(repo))
 
     @router.get("/{dataset_id}/products")
-    def products(dataset_id: str, page: Annotated[int, Query(ge=1)] = 1,
+    def products(repo: Repo, page: Annotated[int, Query(ge=1)] = 1,
                  page_size: Annotated[int, Query(ge=1, le=100)] = 25,
                  search: str = "", category: Category | None = None,
                  listing_status: Literal["active", "paused", "closed"] | None = None) -> Page:
         needle = search.strip().casefold()
-        items = [p for p in lookup(dataset_id).products()
+        items = [p for p in repo.products()
                  if (not category or p.category == category)
                  and (not listing_status or p.listing_status == listing_status)
                  and (needle in p.sku.casefold() or needle in p.name.casefold())]
@@ -146,16 +150,14 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
                     page=page, page_size=page_size)
 
     @router.get("/{dataset_id}/products/{sku}")
-    def detail(dataset_id: str, sku: str) -> Detail:
-        repo = lookup(dataset_id)
+    def detail(repo: Repo, sku: str) -> Detail:
         product = require_product(repo, sku)
         snapshots = repo.snapshots(sku)
         return Detail(product=product, latest_snapshot=snapshots[-1] if snapshots else None,
                       costs=repo.cost(sku), cohorts=repo.cohorts(sku), returns=repo.returns(sku),
                       metrics=describe(repo, sku))
 
-    def project(dataset_id: str, horizon: int, sku: str | None = None) -> Forecast:
-        repo = lookup(dataset_id)
+    def project(repo: InventoryRepository, horizon: int, sku: str | None = None) -> Forecast:
         if sku is not None:
             require_product(repo, sku)
         cutoff = repo.metadata.reference_date
@@ -164,18 +166,17 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
         return forecast(Fit(repo, cutoff), horizon, sku)
 
     @router.get("/{dataset_id}/forecast")
-    def portfolio_forecast(dataset_id: str, horizon: Annotated[int, Query(ge=1, le=180)] = 90) -> Forecast:
-        return project(dataset_id, horizon)
+    def portfolio_forecast(repo: Repo, horizon: Annotated[int, Query(ge=1, le=180)] = 90) -> Forecast:
+        return project(repo, horizon)
 
     @router.get("/{dataset_id}/products/{sku}/forecast")
-    def product_forecast(dataset_id: str, sku: str,
+    def product_forecast(repo: Repo, sku: str,
                          horizon: Annotated[int, Query(ge=1, le=180)] = 90) -> Forecast:
-        return project(dataset_id, horizon, sku)
+        return project(repo, horizon, sku)
 
-    def optimizer(dataset_id: str, horizon: Annotated[int, Query(ge=1, le=180)] = 90,
+    def optimizer(repo: Repo, horizon: Annotated[int, Query(ge=1, le=180)] = 90,
                   extra_holding: Annotated[str | None, Query(max_length=32)] = None,
                   disposal: Annotated[str | None, Query(max_length=32)] = None) -> Optimizer:
-        repo = lookup(dataset_id)
         if (date.max - repo.metadata.reference_date).days < horizon:
             raise HTTPException(422, {"message": "optimization exceeds supported calendar"})
         try:
@@ -194,9 +195,9 @@ def dataset_router(store: DatasetStore | None = None) -> APIRouter:
         require_product(engine.repo, sku)
         return engine.decide(sku)
 
-    def simulator(dataset_id: str, inputs: SimulationInput) -> Simulator:
+    def simulator(repo: Repo, inputs: SimulationInput) -> Simulator:
         try:
-            return Simulator(lookup(dataset_id), inputs)
+            return Simulator(repo, inputs)
         except ValueError as exc:
             raise HTTPException(422, {"message": str(exc)}) from None
 

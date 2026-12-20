@@ -9,6 +9,11 @@ class Settings(BaseSettings):
         env_file=Path(__file__).resolve().parents[3] / ".env", extra="ignore"
     )
     app_env: Literal["development", "test", "production"] = "development"
+    storage_backend: Literal["memory", "aws"] = "memory"
+    table_name: str | None = None
+    bucket_name: str | None = None
+    jwt_issuer: str | None = None
+    jwt_client: str | None = None
     cors_origins: list[str] | None = None
 
     @property
