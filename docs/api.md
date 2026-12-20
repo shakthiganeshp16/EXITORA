@@ -199,7 +199,7 @@ apply uniformly. Excluded SKUs do not enter totals. No changes are persisted.
 Under /api/v1/datasets/{dataset_id}, GET /dashboard or /products/{sku}/dashboard
 after the six-file import. GET accepts the optimization query parameters. POST to
 either path with the simulation JSON above to compare a hypothetical decision
-against the original profile over the same horizon. All routes are local only.
+against the original profile over the same horizon. AWS mode requires authenticated gateway claims.
 
 Both views return metadata (including synthetic and reference_date), estimate_label,
 inventory, forecast, optimization and simulation (null for GET). Portfolio totals
@@ -213,6 +213,8 @@ Run scripts/verify_backend.py with the backend interpreter against the loopback
 server after generating the demo. It compares seven products and the portfolio
 against standalone calls. The backend suite also sends these requests through the
 existing Mangum handler using API Gateway HTTP API v2 events in one process.
+
+See the [web guide](web.md) for the read-only demo, inventory and recovery curve routes.
 
 ### P8 storage boundaries
 

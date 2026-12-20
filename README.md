@@ -3,7 +3,7 @@
 **Predictive Seasonal Inventory Exit Intelligence**
 End the season. Preserve the value.
 
-AWS Winter Hacks 2026 · P8 AWS infrastructure · local implementation
+AWS Winter Hacks 2026 · P9 Web workspace · local implementation
 
 Closing an Amazon FBA listing too early can leave later customer returns stranded.
 Keeping it open too long can increase holding and operating costs. EXITORA will
@@ -12,7 +12,8 @@ compare expected costs across closure dates and recommend when to close.
 
 ## What's running
 
-The React shell calls the FastAPI health endpoint and supports manual retry.
+The [React workspace](docs/web.md) connects eight screens to FastAPI. Start both
+servers, open Data Management and load the synthetic demo to explore the portfolio.
 Validated inventory models, a local repository and a reproducible synthetic CSV
 generator are available. See the [data guide](docs/data.md) for setup, scenarios,
 CSV columns and the proposed DynamoDB design.
@@ -20,7 +21,7 @@ The [local inventory API](docs/api.md) validates six CSVs atomically and returns
 observed inventory, return and cost metrics. Keep it on loopback with synthetic
 data. Local memory mode is anonymous and ephemeral. The [AWS deployment guide](docs/aws.md)
 covers authenticated persistent mode. Live verification is pending.
-The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. The [What-if Simulator](docs/api.md#what-if-simulator) compares hypothetical exits without changing imported data. The [integrated dashboards](docs/api.md#integrated-dashboards) combine these stages in one response. Monitoring remains planned.
+The [Return Exposure Engine](docs/forecasting.md) estimates additional requests and physical arrivals with daily timelines and synthetic backtests. The [exit optimizer](docs/api.md#exit-optimization) compares daily closure dates under explicit recovery policies. The [What-if Simulator](docs/api.md#what-if-simulator) compares hypothetical exits without changing imported data. The [integrated dashboards](docs/api.md#integrated-dashboards) combine these stages in one response. The Monitoring Center shows snapshot signals. Automation remains planned.
 
 ## Local development
 
@@ -63,7 +64,8 @@ npm run build
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173). Check the connection status.
+Open [the landing page](http://127.0.0.1:5173/) or [Data Management](http://127.0.0.1:5173/#data).
+The landing page includes API status and manual retry.
 If unavailable, verify the API address and the allowed origins, then retry.
 
 ## Architecture
